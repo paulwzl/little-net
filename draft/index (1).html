@@ -1181,7 +1181,7 @@ ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over'}
 return {setMode(m){st.mode=m},setLevel(v){st.level=v},start(){if(run)return;run=true;resize();last=performance.now();raf=requestAnimationFrame(frame)},stop(){run=false;if(raf)cancelAnimationFrame(raf);raf=0},resize,pointer(x,y){ptr.tx=x;ptr.ty=y},stats(){return{frames:fr,avg:fr?sum/fr:0}},get running(){return run},step(dt){t+=dt;draw(dt)}}}
 const AI={card:null,fab:null,ov:null,box:null,main:null,mini:null,open:false,mode:'idle',mic:null,micOn:false,tm:[]};
 const AI_STAT={idle:'待命',listening:'聆聽中',thinking:'思考中',speaking:'回覆中',alert:'注意'};
-function aiMode(m){if(!aiS().on)m='alert';AI.mode=m;AI.main.setMode(m);AI.mini.setMode(m);const d=AI.card.querySelector('.aid'),s=AI.card.querySelector('.aistat');d.className='aid'+(m==='alert'?' al':m!=='idle'?' on':'');s.textContent=!aiS().on?'已停用':(AI_STAT[m]||'')}
+function aiMode(m){if(!aiS().on||(AI.down&&m==='idle'))m='alert';AI.mode=m;AI.main.setMode(m);AI.mini.setMode(m);const d=AI.card.querySelector('.aid'),s=AI.card.querySelector('.aistat');d.className='aid'+(m==='alert'?' al':m!=='idle'?' on':'');s.textContent=!aiS().on?'已停用':m==='alert'&&AI.down?'未連線':(AI_STAT[m]||'')}
 function aiSay(t,who){const lg=AI.card.querySelector('.ail'),b=document.createElement('div');b.className='aib '+who;b.textContent=t;lg.appendChild(b);lg.scrollTop=lg.scrollHeight;return b}
 function aiCtx(){const c=AI.card&&AI.card.querySelector('.aictx');if(!c)return;const o=orders.find(x=>x.id===flSel),n=FLN.find(a=>a[0]===flNode);c.textContent=o?`目前：${o.id}${n?' ・ '+n[1]:''}`:'目前：尚未選擇發貨單'}
 /* ----- 小倉 × Ollama：設定（只查詢、不修改資料） ----- */
@@ -1278,20 +1278,24 @@ const rd=r.body.getReader(),dec=new TextDecoder();let buf='',content='',calls=[]
 const eat=line=>{line=line.trim();if(!line)return;let j;try{j=JSON.parse(line)}catch(e){return}if(j.error)throw new Error(j.error);const m=j.message||{};if(m.content){content+=m.content;onTxt(content)}if(m.tool_calls&&m.tool_calls.length)calls=calls.concat(m.tool_calls)};
 for(;;){const {value,done}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;while((i=buf.indexOf('\n'))>=0){eat(buf.slice(0,i));buf=buf.slice(i+1)}}
 eat(buf);return{content,calls}}
-function aiErr(e){aiMode('alert');const m=String(e&&e.message||e),s=e&&e.status;let t;
+/* AI.down：連不上 Ollama 或找不到模型。未連線時粒子球保持紅色，點開小倉會再試一次 */
+const AI_PUB=/^https?:$/.test(location.protocol)&&!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const aiNoConn=u=>'連不上 Ollama'+(u?'（'+u+'）':'')+'。請確認：\n1. 是否已安裝 Ollama。\n2. Ollama 是否已啟動（工作列有 Ollama 圖示）。'+(AI_PUB?'\n3. 線上體驗版預設無法連線小倉，其他功能可正常使用。':'');
+const aiSayOnce=t=>{const l=AI.card.querySelector('.ail').lastElementChild;if(!l||l.textContent!==t)aiSay(t,'a')};
+function aiErr(e){const m=String(e&&e.message||e),s=e&&e.status;let t;if(s===404||s===403||/model.*not found/i.test(m)||e instanceof TypeError)AI.down=true;aiMode('alert');
 if(s===404||/model.*not found/i.test(m))t=`找不到模型 ${AI_CFG.model}。請在終端機執行：ollama pull ${AI_CFG.model}`;
-else if(s===403)t='Ollama 拒絕了這個網頁的連線（跨來源限制）。請用 start.bat 開啟系統；若仍不行，把這個網頁的網址加入 OLLAMA_ORIGINS 後重新啟動 Ollama。';
+else if(s===403)t=aiNoConn();
 else if(/does not support tools/i.test(m))t=`模型 ${AI_CFG.model} 不支援工具呼叫，請換成支援 tools 的模型。`;
-else if(e instanceof TypeError)t='連不上 Ollama。請確認：\n1. Ollama 已啟動（工作列有 Ollama 圖示）。\n2. 系統是用 start.bat 開啟（網址是 http://localhost:8000），不是直接雙擊 HTML 檔。';
+else if(e instanceof TypeError)t=aiNoConn();
 else t='發生錯誤：'+m;
-aiSay(t,'a');AI.tm.push(setTimeout(()=>{if(AI.mode==='alert'&&!AI.busy)aiMode('idle')},8000))}
+aiSayOnce(t);AI.tm.push(setTimeout(()=>{if(AI.mode==='alert'&&!AI.busy)aiMode('idle')},8000))}
 async function aiAsk(q){q=String(q||'').trim();if(!q)return;if(!aiS().on){aiSay('小倉已停用，請到設定頁開啟','t');return}if(!aiS().read){aiSay('讀取功能未開啟，請到設定頁勾選','t');return}if(AI.ctl)AI.ctl.abort();aiSay(q,'u');AI.tm.forEach(clearTimeout);AI.tm=[];
 const ctl=new AbortController();AI.ctl=ctl;AI.busy=true;aiMode('thinking');
 const msgs=[{role:'system',content:aiSys()},...AI.hist.slice(-AI_CFG.keepTurns*2),{role:'user',content:q}];
 let bub=null,ans='';
 try{for(let round=0;;round++){
 const {content,calls}=await aiChat(msgs,ctl.signal,t=>{const c=aiClean(t);if(!c)return;if(!bub)bub=aiSay('','a');bub.textContent=c;if(AI.ctl===ctl)aiMode('speaking');aiScroll()});
-if(!calls.length){ans=aiClean(content);break}
+AI.down=false;if(!calls.length){ans=aiClean(content);break}
 if(round>=AI_CFG.maxRounds){ans='（查詢次數已達上限，請把問題拆小一點再問）';break}
 msgs.push({role:'assistant',content:content||'',tool_calls:calls});
 for(const c of calls){const f=c.function||{},nm=f.name;let args=f.arguments||{};if(typeof args==='string'){try{args=JSON.parse(args)}catch(e){args={}}}
@@ -1305,7 +1309,7 @@ AI.hist.push({role:'user',content:q},{role:'assistant',content:ans});AI.hist=AI.
 if(AI.ctl===ctl)aiMode('idle')}
 catch(e){if(e&&e.name==='AbortError')return;if(AI.ctl===ctl)aiErr(e)}
 finally{if(AI.ctl===ctl){AI.busy=false;AI.ctl=null}}}
-async function aiPing(){try{const r=await fetch(AI_CFG.url+'/api/tags'),j=await r.json(),ok=(j.models||[]).some(m=>m.name===AI_CFG.model||m.model===AI_CFG.model);if(ok)aiSay('已連線：'+AI_CFG.model,'t');else{aiMode('alert');aiSay(`已連上 Ollama，但找不到模型 ${AI_CFG.model}。請在終端機執行：ollama pull ${AI_CFG.model}`,'a')}}catch(e){aiErr(e)}}
+async function aiPing(){const n=AI.pn=(AI.pn||0)+1;try{const r=await fetch(AI_CFG.url+'/api/tags'),j=await r.json();if(n!==AI.pn)return;const ok=(j.models||[]).some(m=>m.name===AI_CFG.model||m.model===AI_CFG.model);if(ok){AI.down=false;if(AI.mode==='alert'&&!AI.busy)aiMode('idle');aiSay('已連線：'+AI_CFG.model,'t')}else{AI.down=true;aiMode('alert');aiSayOnce(`已連上 Ollama，但找不到模型 ${AI_CFG.model}。請在終端機執行：ollama pull ${AI_CFG.model}`)}}catch(e){if(n===AI.pn)aiErr(e)}}
 async function aiMic(){const btn=AI.card.querySelector('.aimic');
 if(AI.micOn){AI.micOn=false;btn.classList.remove('on');if(AI.mic){AI.mic.stream.getTracks().forEach(x=>x.stop());try{AI.mic.ctx.close()}catch(e){}AI.mic=null}AI.main.setLevel(0);AI.mini.setLevel(0);aiMode('idle');aiSay('（語音輸入尚未連接，目前只展示聆聽動畫）','a');return}
 AI.micOn=true;btn.classList.add('on');aiMode('listening');
@@ -1326,7 +1330,7 @@ card.querySelectorAll('.aisg button').forEach(b=>b.onclick=()=>aiAsk(b.textConte
 card.querySelector('.aimic').onclick=aiMic;
 card.querySelector('.ainew').onclick=()=>{if(AI.ctl)AI.ctl.abort();AI.hist=[];AI.card.querySelector('.ail').innerHTML='';aiMode('idle');aiSay('已開始新對話，前面的對話內容不會再帶入。','t')};
 card.querySelector('.aix').onclick=()=>{AI.open=false;aiMount()};
-fab.onclick=()=>{AI.open=true;aiMount();if(!aiS().on){const l=AI.card.querySelector('.ail'),last=l&&l.lastElementChild;if(!last||last.textContent!=='小倉已停用，請到設定頁開啟')aiSay('小倉已停用，請到設定頁開啟','t')}};
+fab.onclick=()=>{AI.open=true;aiMount();if(aiS().on&&AI.down&&!AI.busy)aiPing();if(!aiS().on){const l=AI.card.querySelector('.ail'),last=l&&l.lastElementChild;if(!last||last.textContent!=='小倉已停用，請到設定頁開啟')aiSay('小倉已停用，請到設定頁開啟','t')}};
 ov.onclick=e=>{if(e.target===ov){AI.open=false;aiMount()}};
 card.querySelector('.aiw').addEventListener('pointermove',e=>{const r=e.currentTarget.getBoundingClientRect();AI.main.pointer((e.clientX-r.left)/r.width-.5,(e.clientY-r.top)/r.height-.5)});
 card.querySelector('.aiw').addEventListener('pointerleave',()=>AI.main.pointer(0,0));
@@ -1689,7 +1693,7 @@ const svBond=()=>svS('關務設定',svR('廠區類型',svRad('bzOn','bz',[['0','
 const svOpt=()=>svS('貨櫃自動最佳化',svSw('optOn','啟用（在「貨櫃安排」頁顯示「計算最佳化建議」）',OPT().on)+svNum('opnCap','每天可裝櫃數（櫃）',esc(OPT().cap),'',{a:'step="1" data-opn="cap" placeholder="空白＝不限"'})+svNum('opnOut','場外超期費率（每櫃每天，NT$）',esc(OPT().rOut),'',{a:'data-opn="rOut"'})+svNum('opnIn','場內超期費率（每櫃每天，NT$）',esc(OPT().rIn),'',{a:'data-opn="rIn"'})+'<div class="lgl hlp">只計算海運整櫃。結果只是建議，需要人確認後套用。費率只用來估算超期費用供參考，不影響計算</div>');
 const svGantt=()=>svS('甘特圖顯示',`<div class="lgl hlp">勾選要在甘特圖顯示的項目，行事曆的標記也會跟著顯示或隱藏</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px">${GVG.map(([g,its],gi)=>`<div class="sv-g"><label style="display:flex;gap:6px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" data-gvg="${gi}">${g}</label>${its.map(([k,t])=>{const dis=k==='blk'&&!gv('call');return `<div class="sv-t"><label style="display:flex;gap:6px;align-items:center;cursor:${dis?'not-allowed':'pointer'};${dis?'opacity:.55':''}"><input type="checkbox" data-gv="${k}" ${gv(k)?'checked':''} ${dis?'disabled':''}>${t}</label>${k==='blk'?'<div class="lgl hlp" style="margin-left:20px">取消只是不顯示變淡，卡控仍然有效</div>':''}</div>`}).join('')}</div>`).join('')}</div><div style="margin-top:10px"><button class="btn" id="gvAll">全部顯示</button>`);
 function svAi(){const a=aiS(),on=!!a.on;return svS('小倉助理',svSw('aiOn','啟用小倉',on,{h:'關閉後不會連線 Ollama，也不會送出任何資料，粒子球會變成紅色'})+svSw('aiRead','讀取功能',a.read,{off:!on,h:'查詢發貨單、儲區、產線產出等系統資料。未勾選時不能發問'})+svSw('aiWrite','修改功能<span class="chip" style="margin-left:4px">預留，尚未提供</span>',false,{off:true}))
-+svS('小倉連線設定',svR('Ollama 位址',`<input type="text" id="aiUrl" value="${esc(a.url||AI_CFG.url)}" placeholder="http://localhost:11434">`,{id:'aiUrl',k:'w'})+svR('模型名稱',`<input type="text" id="aiModel" value="${esc(a.model||AI_CFG.model)}" placeholder="qwen3:latest">`,{id:'aiModel',k:'w'})+`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn p" id="aiSaveC">儲存連線設定</button><button class="btn" id="aiTest" ${on?'':'disabled'}>測試連線</button></div><div id="aiTestR" class="lgl" style="margin-top:6px">${on?'':'小倉已停用，無法測試連線'}</div>`)}
++svS('小倉連線設定',svR('Ollama 位址',`<input type="text" id="aiUrl" value="${esc(a.url||AI_CFG.url)}" placeholder="http://localhost:11434">`,{id:'aiUrl',k:'w'})+svR('模型名稱',`<input type="text" id="aiModel" value="${esc(a.model||AI_CFG.model)}" placeholder="qwen3:latest">`,{id:'aiModel',k:'w'})+`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn p" id="aiSaveC">儲存連線設定</button><button class="btn" id="aiTest" ${on?'':'disabled'}>測試連線</button></div><div id="aiTestR" class="lgl" style="margin-top:6px;white-space:pre-line">${on?'':'小倉已停用，無法測試連線'}</div>`)}
 function setView(){const body={gen:thCard()+hlpCard()+tzCard(),prod:svPlan()+svProd()+svOqc(),cus:svBond()+svOpt(),view:svGantt()+remCard(),ai:svAi()};
 return `<div class="sv"><nav class="card sv-n" aria-label="設定分類">${SVG.map(([k,t])=>`<button data-svg="${k}" ${k===svG?'aria-current="true"':''}>${t}</button>`).join('')}</nav><div>${SVG.map(([k,t])=>`<div class="card sv-p" data-svp="${k}" ${k===svG?'':'hidden'}>${body[k]}</div>`).join('')}</div></div>`}
 function orderView(pl){
@@ -1872,7 +1876,7 @@ const gvAll=document.getElementById('gvAll');if(gvAll)gvAll.onclick=()=>{P.gv={}
 const aiOn=document.getElementById('aiOn');if(aiOn){aiOn.onchange=()=>{aiS().on=aiOn.checked;save();aiApply();setTimeout(render,0)};
 document.getElementById('aiRead').onchange=e=>{aiS().read=e.target.checked;save()};
 document.getElementById('aiSaveC').onclick=()=>{const u=document.getElementById('aiUrl').value.trim().replace(/\/+$/,''),m=document.getElementById('aiModel').value.trim();if(!/^https?:\/\/[^\s]+$/i.test(u)){toast('Ollama 位址要以 http:// 或 https:// 開頭');return}if(!m){toast('請填寫模型名稱');return}aiS().url=u;aiS().model=m;AI_CFG.url=u;AI_CFG.model=m;save();document.getElementById('aiTestR').textContent='已儲存';if(aiS().on&&AI.card)aiPing()};
-document.getElementById('aiTest').onclick=async()=>{const r=document.getElementById('aiTestR'),u=document.getElementById('aiUrl').value.trim().replace(/\/+$/,''),m=document.getElementById('aiModel').value.trim();if(!aiS().on)return;r.textContent='測試中…';try{const j=await (await fetch(u+'/api/tags')).json(),ok=(j.models||[]).some(x=>x.name===m||x.model===m);r.textContent=ok?'已連線，找到模型 '+m:'已連上 Ollama，但找不到模型 '+m+'。請在終端機執行：ollama pull '+m}catch(e){r.textContent='連不上 Ollama（'+u+'）。請確認 Ollama 已啟動，且系統是用 start.bat 開啟'}}}
+document.getElementById('aiTest').onclick=async()=>{const r=document.getElementById('aiTestR'),u=document.getElementById('aiUrl').value.trim().replace(/\/+$/,''),m=document.getElementById('aiModel').value.trim();if(!aiS().on)return;r.textContent='測試中…';try{const j=await (await fetch(u+'/api/tags')).json(),ok=(j.models||[]).some(x=>x.name===m||x.model===m);r.textContent=ok?'已連線，找到模型 '+m:'已連上 Ollama，但找不到模型 '+m+'。請在終端機執行：ollama pull '+m}catch(e){r.textContent=aiNoConn(u)}}}
 const mlo=document.querySelector('[data-mlo]');if(mlo)mlo.onclick=e=>{if(e.target===mlo){mlV=null;render()}};
 document.querySelectorAll('[data-mlx]').forEach(b=>b.onclick=()=>{mlV=null;render()});
 document.querySelectorAll('[data-mlm]').forEach(b=>b.onclick=()=>{mlV.mode=b.dataset.mlm;render()});
