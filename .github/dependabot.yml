@@ -6,14 +6,23 @@ updates:
     schedule:
       interval: weekly
 
-  # 第二階段建立 backend/requirements.txt 後，移除下面四行開頭的「# 」
-  # - package-ecosystem: pip
-  #   directory: /backend
-  #   schedule:
-  #     interval: weekly
+  # 小版本更新合併成一個 PR，大版本更新各自建立 PR
+  - package-ecosystem: pip
+    directory: /backend
+    schedule:
+      interval: weekly
+    groups:
+      backend:
+        update-types: [minor, patch]
 
-  # 第二階段建立 frontend/package.json 後，移除下面四行開頭的「# 」
-  # - package-ecosystem: npm
-  #   directory: /frontend
-  #   schedule:
-  #     interval: weekly
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    groups:
+      frontend:
+        update-types: [minor, patch]
+    ignore:
+      # typescript-eslint 目前只支援到 TypeScript 6.0，支援 7 以後再移除
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
