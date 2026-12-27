@@ -1,0 +1,40 @@
+# 環境變數與金鑰，不可上傳
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# 體驗版匯出的資料，可能含客戶資料
+發貨單排程_*.json
+發貨單排程_*.xlsx
+發貨單排程_*.csv
+發貨單查詢結果_*.csv
+
+# 資料庫備份與上傳的附件
+*.dump
+*.sql.gz
+backend/uploads/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node.js
+node_modules/
+frontend/dist/
+frontend/coverage/
+*.tsbuildinfo
+
+# 執行紀錄
+*.log
+
+# 編輯器與系統檔案
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,16 @@
+name: 套件安全檢查
+# 每次 PR 檢查新增或變更的套件，有高風險以上的已知弱點就不通過
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  dependency-review:
+    name: 套件安全檢查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/dependency-review-action@v5.0.1
+        with:
+          fail-on-severity: high
