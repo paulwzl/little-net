@@ -202,7 +202,8 @@ flowchart TB
 ├── .github/
 │   ├── workflows/
 │   │   ├── pages.yml     自動部署 draft 到 GitHub Pages
-│   │   └── security.yml  每次 PR 檢查套件弱點
+│   │   ├── security.yml  每次 PR 檢查套件弱點
+│   │   └── test.yml      每次 PR 執行自動測試
 │   └── dependabot.yml    每週檢查套件更新
 ├── backend/              後端（FastAPI）
 │   ├── app/
@@ -217,7 +218,8 @@ flowchart TB
 │   │   └── main.py
 │   ├── alembic/          資料庫變更紀錄
 │   ├── tests/            後端自動測試
-│   └── requirements.txt
+│   ├── requirements.txt  執行用套件
+│   └── requirements-dev.txt  測試與格式檢查用套件
 ├── frontend/             前端（React + Vite），網頁版與手機版（PWA）共用
 │   ├── public/
 │   │   ├── manifest.webmanifest  手機安裝設定（名稱、圖示、主題色）
@@ -364,9 +366,12 @@ Ollama 安裝後會在 http://localhost:11434 執行。未啟動時，系統其�
 
 ## 測試
 
+後端測試需要一個獨立的空資料庫，名稱必須以 `_test` 結尾，避免誤用開發或正式資料。預設使用 `postgresql://postgres:postgres@localhost:5432/shipdash_test`，帳號或密碼不同時，以環境變數 `TEST_DATABASE_URL` 指定。
+
 ```bash
 # 後端
 cd backend
+pip install -r requirements-dev.txt
 pytest
 
 # 前端
