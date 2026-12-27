@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>發貨單排程 Dashboard</title>
+<title>出貨排程系統</title>
 <script id="thm">/* 外觀：每台裝置各自記住（shipdash_theme），開頁前先套用，避免閃一下 */try{var t=JSON.parse(localStorage.getItem('shipdash_theme')||'{}')||{},r=document.documentElement;if(t.mode==='light'||t.mode==='dark')r.setAttribute('data-theme',t.mode);if(t.pal==='mobile'||t.pal==='peach')r.setAttribute('data-pal',t.pal);if(t.help===false)r.setAttribute('data-nohelp','')}catch(e){}</script>
 <style>
 .mo.akw{z-index:200}.mo.akw .md.akd{max-width:420px}
@@ -333,7 +333,7 @@ dialog.adm{border:1px solid var(--line);border-radius:14px;background:var(--card
 </style>
 </head>
 <body>
-<h1>發貨單排程</h1>
+<h1>出貨排程系統</h1>
 <div class="tabs" id="tabs"></div>
 <div id="app"></div>
 <script>
@@ -1242,7 +1242,7 @@ const pu=['week','month','year'].includes(a.period)?a.period:'month',s0=rpStart(
 if(us.length<=1)return one(us[0]||'板');const m0=us.includes('板')?'板':us[0],r=one(m0);r.說明=`板、箱、件分開統計，不可相加；上面是「${m0}」，其他單位在「其他數量單位」`;r.其他數量單位={};us.filter(q=>q!==m0).forEach(q=>{r.其他數量單位[q]=one(q)});return r},
 find_orders(a){const k=String(a.keyword||'').trim().toLowerCase();if(!k)return{錯誤:'請提供關鍵字'};const r=plan().filter(o=>[o.id,o.cust,o.item,o.note,...(o.lines||[]).flatMap(l=>[l.part,l.name,l.line])].join(' ').toLowerCase().includes(k)).map(aiSum);return{關鍵字:a.keyword,筆數:r.length,合計數量:qTxt(r.reduce((m,x)=>qAdd(m,x.單位,x.數量),{}))||0,發貨單:r.length?r:'無'}}};
 function aiSys(){const o=orders.find(x=>x.id===flSel),n=FLN.find(a=>a[0]===flNode);
-return `你是「${AI_NAME}」，工廠發貨單排程系統的查詢助理。今天是 ${S(TODAY)}（星期${'日一二三四五六'[dow(TODAY)]}）。
+return `你是「${AI_NAME}」，工廠出貨排程系統的查詢助理。今天是 ${S(TODAY)}（星期${'日一二三四五六'[dow(TODAY)]}）。
 使用者目前選取的發貨單：${o?o.id+'（'+o.cust+'）':'無'}${n&&o?'，流程節點：'+(flLab(o)[n[0]]||n[1]):''}。使用者說「這張單」時就是指這張。
 
 回答規則：
@@ -1454,18 +1454,18 @@ add('修改紀錄',['單號','時間','內容'],os.flatMap(o=>(o.log||[]).map(l=
 add('匯出資訊',['項目','內容'],[['匯出時間',tzL(Date.now())+'（'+tzNm()+'）'],['範圍',scoped?'符合查詢條件的發貨單':'全部資料'],['查詢條件',scoped?qFilterTxt():'—'],['發貨單張數',os.length],['說明','修改紀錄每張單只保留最近 30 筆；已刪除的資料不會匯出；貨櫃照片與關務附件檔案不在此檔']]);
 return SH}
 function qExportXlsx(){const scoped=qAll,SH=qSheets(scoped),tag=scoped?'查詢範圍':'全部資料';
-if(typeof XLSX==='undefined'||!XLSX.utils){SH.forEach((s,i)=>setTimeout(()=>qDl(`發貨單排程_${tag}_${s.nm}_${todayS()}.csv`,new Blob([qCsvTxt(s.head,s.rows)],{type:'text/csv;charset=utf-8'})),i*300));return}
+if(typeof XLSX==='undefined'||!XLSX.utils){SH.forEach((s,i)=>setTimeout(()=>qDl(`出貨排程系統_${tag}_${s.nm}_${todayS()}.csv`,new Blob([qCsvTxt(s.head,s.rows)],{type:'text/csv;charset=utf-8'})),i*300));return}
 const wb=XLSX.utils.book_new();SH.forEach(s=>{const ws=XLSX.utils.aoa_to_sheet([s.head,...s.rows]);ws['!cols']=s.head.map((hd,i)=>({wch:Math.min(40,Math.max(String(hd).length*2+2,...s.rows.slice(0,200).map(r=>{const v=String(r[i]==null?'':r[i]);return [...v].reduce((t,ch)=>t+(ch.charCodeAt(0)>255?2:1),0)+2})))}));XLSX.utils.book_append_sheet(wb,ws,s.nm)});
-XLSX.writeFile(wb,`發貨單排程_${tag}_${todayS()}.xlsx`)}
+XLSX.writeFile(wb,`出貨排程系統_${tag}_${todayS()}.xlsx`)}
 const BK_KEYS=['orders','prodLog','cap','zones','P','shipped','customers','vessels','invoices','prodLines','lcap','carriers','impLog','voided','oqcLog'];
 function qBackupObj(){const data={orders,prodLog,cap,zones,P,shipped,customers,vessels,invoices,prodLines,lcap,carriers,impLog,voided,oqcLog},d=JSON.parse(JSON.stringify(data));d.orders.forEach(o=>(o.ctrs||[]).forEach(c=>{c.photos=[]}));
 return{app:'shipdash',ver:1,at:new Date().toISOString(),photos:false,attachments:false,counts:{發貨單:d.orders.length,產線產出:d.prodLog.length,客戶:d.customers.length,物流業者:d.carriers.length,產線:d.prodLines.length},data:d}}
-function qBackup(name){const b=qBackupObj();qDl(name||`發貨單排程_備份_${todayS()}.json`,new Blob([JSON.stringify(b)],{type:'application/json'}))}
+function qBackup(name){const b=qBackupObj();qDl(name||`出貨排程系統_備份_${todayS()}.json`,new Blob([JSON.stringify(b)],{type:'application/json'}))}
 function qRestore(file){const rd=new FileReader();rd.onload=async()=>{let b;try{b=JSON.parse(rd.result)}catch(e){toast('無法讀取：這不是有效的備份檔');return}
 if(!b||b.app!=='shipdash'||!b.data||!Array.isArray(b.data.orders)){toast('無法還原：這不是本系統的備份檔');return}
 const c=b.counts||{},bt=new Date(b.at),msg='備份時間：'+(isNaN(bt)?String(b.at||''):tzL(bt))+'\n'+Object.keys(c).map(k=>k+' '+c[k]+' 筆').join('、')+'\n\n還原會覆蓋目前這個瀏覽器裡的全部資料。還原前會先自動下載一份目前資料的備份。\n確定要還原？';
 if(!await cf(msg,'還原',1))return;
-qBackup(`發貨單排程_還原前自動備份_${todayS()}.json`);
+qBackup(`出貨排程系統_還原前自動備份_${todayS()}.json`);
 const d=b.data;if(b.photos===false){const cur=new Map(orders.map(o=>[o.id,o]));d.orders.forEach(o=>{const old=cur.get(o.id);if(!old)return;(o.ctrs||[]).forEach((c,i)=>{const oc=(old.ctrs||[]).find(x=>c.no&&x.no===c.no)||(old.ctrs||[])[i];if(oc&&(!c.photos||!c.photos.length)&&oc.photos&&oc.photos.length)c.photos=oc.photos})})}
 const out={};BK_KEYS.forEach(k=>{if(d[k]!==undefined)out[k]=d[k]});
 try{localStorage.setItem('shipdash_v1',JSON.stringify(out))}catch(e){toast('還原失敗：瀏覽器儲存空間不足（'+e.message+'）');return}
