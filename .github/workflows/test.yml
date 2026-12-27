@@ -43,8 +43,10 @@ jobs:
         run: |
           ruff format --check .
           ruff check .
-      - name: 測試
-        run: pytest
+      - name: 型別檢查
+        run: mypy
+      - name: 測試與涵蓋率報告
+        run: pytest --cov
 
   frontend:
     name: 前端測試
@@ -62,7 +64,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - name: 格式檢查
-        run: npm run lint
+        run: |
+          npm run format:check
+          npm run lint
       - name: 測試
         run: npm run test
       - name: 建置
