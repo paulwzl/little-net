@@ -15,3 +15,15 @@ select = ["E", "F", "I", "B", "UP", "S"]
 [tool.ruff.lint.isort]
 # alembic/ 資料夾與 alembic 套件同名，需明確指定為套件
 known-third-party = ["alembic"]
+
+[tool.mypy]
+files = ["app", "alembic/env.py", "tests"]
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
