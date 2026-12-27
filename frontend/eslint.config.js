@@ -14,5 +14,11 @@ export default defineConfig([
       reactHooks.configs.flat.recommended,
     ],
     languageOptions: { globals: globals.browser },
+    rules: {
+      'no-warning-comments': [
+        'error',
+        { terms: ['todo', 'fixme', 'hack', 'xxx'], location: 'anywhere' },
+      ],
+    },
   },
 ])
