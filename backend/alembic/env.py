@@ -16,7 +16,6 @@ target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
-    """只輸出 SQL，不連線資料庫（alembic upgrade head --sql）。"""
     context.configure(
         url=get_settings().database_url,
         target_metadata=target_metadata,

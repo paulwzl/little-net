@@ -8,7 +8,7 @@ from app.config import get_settings
 
 
 class Base(DeclarativeBase):
-    """所有資料表定義的共同基底。"""
+    pass
 
 
 @lru_cache
