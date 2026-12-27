@@ -22,3 +22,7 @@ updates:
     groups:
       frontend:
         update-types: [minor, patch]
+    ignore:
+      # typescript-eslint 目前只支援到 TypeScript 6.0，支援 7 以後再移除
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']

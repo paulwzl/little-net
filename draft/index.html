@@ -274,6 +274,29 @@ h1{font-size:18px;margin:4px 0 10px}
 .qxsum{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
 .qxt th{cursor:pointer;user-select:none}.qxt th:hover{color:var(--ink)}
 .qxw{max-height:520px}
+/* ===== 後台（展示用） ===== */
+.adm h2{font-size:16px;margin:0}
+.adm p{margin:0}
+.adm .rw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.adm .sp{justify-content:space-between}
+.adm input:not([type=checkbox]),.adm select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;max-width:100%;min-width:0;box-sizing:border-box}
+.adm .f{display:block;margin-top:12px;font-size:13px;color:var(--mut)}.adm .f input,.adm .f select{display:block;width:100%;margin-top:4px;font-size:14px}
+.adm .btn:disabled,.adm input:disabled{opacity:.5;cursor:not-allowed}
+.adm table{width:100%;border-collapse:collapse}.adm th{font-weight:600;font-size:13px;color:var(--mut);text-align:left}
+.adm th,.adm td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}.adm tbody tr:last-child td{border-bottom:0}
+.adm td.act{text-align:right;white-space:nowrap}.adm .er{color:var(--ship);font-size:13px;margin-top:10px}.adm .er:empty{display:none}
+.adm .stt{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.adm .stt::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--prod)}
+.adm .stt.ok::before{background:var(--proc)}.adm .stt.warn::before{background:var(--call)}.adm .stt.bad::before{background:var(--ship)}
+.adm .rg{display:grid;grid-template-columns:220px minmax(0,1fr);gap:10px;align-items:start}
+.adm .rl button{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);border:1px solid transparent;background:none;border-radius:8px;padding:9px 10px;cursor:pointer}.adm .rl button b{display:block}.adm .rl button[aria-current]{background:var(--soft);border-color:var(--sel)}
+.adm .pm td,.adm .pm th{padding:7px 10px}.adm .pm .c{text-align:center;width:72px}.adm .pm tr.g td{background:var(--soft);font-weight:600;font-size:13px}.adm .pm label{display:inline-flex;gap:6px;align-items:center;margin-right:14px}
+.adm .pm input{width:17px;height:17px;margin:0}
+.adm .lgw{max-width:400px;margin:24px auto}.adm .lgw .card{padding:22px}.adm .lgw .go{width:100%;margin-top:18px;min-height:44px}
+.adm .pw{position:relative}.adm .pw input{padding-right:58px!important}.adm .pw button{position:absolute;right:2px;bottom:2px;border:0;background:none;font:inherit;font-size:13px;color:var(--mut);padding:7px 10px;cursor:pointer}
+.adm .ru{list-style:none;padding:0;margin:12px 0 0;font-size:13px;color:var(--mut)}.adm .ru li::before{content:"○ "}.adm .ru li.y::before{content:"✓ ";color:var(--proc)}
+dialog.adm{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:18px;width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}dialog.adm::backdrop{background:rgba(0,0,0,.5)}
+.adm .once{font:600 18px/1.4 ui-monospace,Consolas,monospace;background:var(--soft);border-radius:8px;padding:10px;margin-top:10px;text-align:center;user-select:all}
+@media(max-width:760px){.adm .rg{grid-template-columns:minmax(0,1fr)}.adm .rl{display:flex;flex-wrap:wrap;gap:6px}.adm .rl button{width:auto;border-color:var(--line)}
+.adm .stk thead{display:none}.adm .stk tr{display:block;padding:10px 0;border-bottom:1px solid var(--line)}.adm .stk tbody tr:last-child{border:0}.adm .stk td{display:flex;gap:10px;border:0;padding:3px 0}.adm .stk td[data-l]::before{content:attr(data-l);flex:0 0 72px;color:var(--mut);font-size:13px}.adm .stk td.act{text-align:left;flex-wrap:wrap;white-space:normal}.adm .pm .c{width:48px}.adm .pm td,.adm .pm th{padding-inline:4px}}
 </style>
 </head>
 <body>
@@ -637,7 +660,7 @@ if(tab==='gantt'||tab==='fl')tab='cal';
 for(const k in flt)if(flt[k]&&!uq(k).includes(flt[k]))flt[k]='';
 save();
 const pl=plan().filter(match);
-document.getElementById('tabs').innerHTML=[['cal','行事曆'],['rp','統計報表'],['qx','查詢匯出'],['ord','發貨單'],['prod','產線產出'],['pl','產線維護'],['zone','儲位分配'],['cu','關務'],['ct','貨櫃安排'],['cus','客戶維護'],['car','物流業者維護'],['set','設定']].map(([k,t])=>`<button class="${tab===k?'on':''}" data-t="${k}">${t}</button>`).join('');
+document.getElementById('tabs').innerHTML=[['cal','行事曆'],['rp','統計報表'],['qx','查詢匯出'],['ord','發貨單'],['prod','產線產出'],['pl','產線維護'],['zone','儲位分配'],['cu','關務'],['ct','貨櫃安排'],['cus','客戶維護'],['car','物流業者維護'],['set','設定'],['adm','後台']].map(([k,t])=>`<button class="${tab===k?'on':''}" data-t="${k}">${t}</button>`).join('');
 const KS={};document.querySelectorAll('[data-ks]').forEach(e=>{KS[e.dataset.ks]=[e.scrollTop,e.scrollLeft]});const m0=document.querySelector('.md'),st=m0?m0.scrollTop:0,ws=(typeof window!=='undefined'&&_lt===tab)?window.scrollY:-1;
 let h='';
 const nav=`<div class="nav"><button data-m="-1">‹ 上月</button><b>${view.y} 年 ${view.m} 月</b><button data-m="1">下月 ›</button></div>`;
@@ -651,6 +674,7 @@ else if(tab==='rp')h=rpView();
 else if(tab==='qx')h=qxView();
 else if(tab==='car')h=carView(); else if(tab==='set')h=setView();
 else if(tab==='cus')h=custView();
+else if(tab==='adm')h=ADM.view();
 else if(tab==='zone')h=zoneView();
 else if(tab==='prod')h=fbar()+prodPanel();
 else h=fbar()+orderView(pl);
@@ -1931,6 +1955,101 @@ if(ls.some(l=>!l.part||l.qty<1)){toast('每個料號都要填寫料號與數量�
 if(ls.some(l=>!l.line)){toast('每個料號都要指定產線（若下拉選單沒有產線，請先到「產線維護」為該料號新增）');return}
 if(new Set(ls.map(l=>l.part.toLowerCase())).size!==ls.length){toast('同一張發貨單的料號不可重複');return}
 const o={id,cust:(nf.cust||'').trim()||'—',item:'',qty:0,ship:nf.ship,line:'',part:'',mode:nf.mode,pack:PACKS[nf.mode][0],carrier:'',bookNo:'',cfsNo:'',flight:'',flightAt:'',mawb:'',hawb:'',awb:'',dnNo:'',boxes:'',gw:'',cbm:'',note:(nf.note||'').trim(),dest:nf.dest||'',lines:ls,so:'',ctrs:[],log:[],vid:'',inv:'',cutoff:'',files:[],vessel:'',voyage:'',invNo:'',invDate:'',invCur:'',invAmt:'',invTerm:'',invNote:'',nct:1};syncOrder(o);orders.push(o);if(P.autoProd)autoProd(o);nf=null;if(fnew){fnew=false;flSel=o.id;flNode=null}render()}}
+/* ===== 後台（展示用）：帳號、裝置為範例資料，權限只展示不能勾選；另存 shipdash_adm，不影響發貨單資料與備份 ===== */
+const ADM=(()=>{
+const KEY='shipdash_adm',HR=36e5,q=s=>document.querySelector(s),e2=v=>esc(v??'').replace(/'/g,'&#39;');
+const PM=[
+['日常作業',[['行事曆、甘特圖、流程圖',1,0],['發貨單',1,1,'作廢／取消作廢'],['產線產出',1,1],['OQC 檢驗',1,1],['儲區庫存',1,1,'取消出貨']]],
+['關務與運輸',[['關務資料、Packing List',1,1,'查看發票金額'],['貨櫃與派車',1,1,'取消完成'],['附件與照片',1,1]]],
+['主檔',[['客戶、物流業者',1,1],['產線、料號',1,1],['儲區',1,1]]],
+['報表與工具',[['統計報表',1,0],['查詢匯出',0,0,'可匯出'],['Excel 匯入',0,0,'可匯入'],['小倉助理',0,0,'可使用'],['系統設定',1,1]]]];
+const ROLES=[[1,'系統管理員'],[2,'倉管'],[3,'關務'],[4,'主管']],rn=id=>(ROLES.find(r=>r[0]===id)||['','—'])[1];
+const sample=()=>{const ago=h=>Date.now()-h*HR;return{seq:100,
+users:[{id:1,u:'admin',n:'系統管理員',r:1,on:true,last:ago(.1)},{id:2,u:'user01',n:'範例使用者一',r:1,on:true,last:ago(3)},{id:3,u:'user02',n:'範例使用者二',r:1,on:true,last:ago(26),lock:true},{id:4,u:'user03',n:'範例使用者三',r:1,on:true,last:0,must:true},{id:5,u:'user04',n:'範例使用者四',r:1,on:false,last:ago(900)}],
+sess:[{id:1,uid:1,d:'Windows・Chrome',ip:'192.0.2.10',at:ago(2),seen:ago(0),cur:true},{id:2,uid:1,d:'iPhone・Safari',ip:'198.51.100.24',at:ago(50),seen:ago(20)},{id:3,uid:2,d:'Windows・Edge',ip:'192.0.2.31',at:ago(3),seen:ago(.5)},{id:4,uid:3,d:'Android・Chrome',ip:'203.0.113.8',at:ago(26),seen:ago(25)}],
+logs:[{t:ago(1),w:'系統管理員',k:'帳號',m:'新增使用者 user03'},{t:ago(2),w:'系統管理員',k:'登入',m:'登入成功（Windows・Chrome）'},{t:ago(5),w:'系統自動',k:'系統',m:'定時檢查完成，發出 2 則提醒'},{t:ago(25),w:'範例使用者二',k:'登入',m:'連續 5 次密碼錯誤，暫時鎖定 15 分鐘'},{t:ago(52),w:'系統管理員',k:'設定',m:'修改系統設定',c:[['OQC 檢驗天數','1','2']]},{t:ago(76),w:'系統管理員',k:'帳號',m:'停用使用者 user04'}]}};
+let D;try{D=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
+if(!D||!Array.isArray(D.users)||!Array.isArray(D.sess)||!Array.isArray(D.logs))D=sample();
+const sv=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
+let pg='users',scr='',rid=1,uf={q:'',r:'',s:''},lf={q:'',k:'',a:'',b:''},fails=0;
+const log=(m,c,k='帳號')=>{D.logs.unshift({t:Date.now(),w:'系統管理員',k,m,c});sv()};
+const me=()=>D.users.find(u=>u.id===1),uN=id=>(D.users.find(u=>u.id===id)||{n:'—'}).n,tm=t=>t?tzL(t):'從未登入';
+const dy=t=>{const p=tzP(+t,sysTz());return p.year+'-'+p.month+'-'+p.day};
+const admins=()=>D.users.filter(u=>u.on&&u.r===1);
+const opt=(l,v)=>l.map(([a,b])=>`<option value="${e2(a)}" ${String(a)===String(v)?'selected':''}>${e2(b)}</option>`).join('');
+const newPw=()=>{const s='abcdefghjkmnpqrstuvwxyz23456789';return[...crypto.getRandomValues(new Uint32Array(12))].map((n,i)=>(i&&i%4===0?'-':'')+s[n%s.length]).join('')};
+
+/* 對話框：放在 body，畫面更新時不會被清掉 */
+let dg=null;
+function dlg(title,body,ok,fn,bad){
+if(!dg){dg=document.createElement('dialog');dg.className='adm';dg.setAttribute('aria-labelledby','adT');document.body.appendChild(dg)}
+dg.innerHTML=`<form><h2 id="adT">${e2(title)}</h2>${body}<p class="er" id="adE" role="alert"></p><div class="rw" style="justify-content:flex-end;margin-top:16px">${fn?'<button type="button" class="btn" id="adC">取消</button>':''}<button class="btn ${bad?'dg':'p'}" id="adO">${e2(ok)}</button></div></form>`;
+dg.querySelector('form').onsubmit=e=>{e.preventDefault();const r=fn?fn():null;if(typeof r==='string'){q('#adE').textContent=r;return}dg.close();if(typeof r==='function')r();render()};
+const c=q('#adC');if(c)c.onclick=()=>dg.close();if(!dg.open)dg.showModal()}
+const sure=(t,m,ok,fn)=>dlg(t,`<p style="margin-top:10px">${e2(m)}</p>`,ok,fn,1);
+const once=u=>()=>dlg('臨時密碼',`<p style="margin-top:10px">請交給 ${e2(u.n)}（${e2(u.u)}）。<b>這組密碼只顯示這一次</b>，關閉後無法再查看。</p><div class="once">${newPw()}</div><p class="lgl" style="margin-top:10px">對方首次登入時必須自行修改密碼。（展示用，不能真的登入）</p>`,'我已記下');
+
+/* 使用者 */
+const stt=u=>!u.on?'<span class="stt">已停用</span>':u.lock?'<span class="stt bad">登入鎖定</span>':u.must?'<span class="stt warn">待修改密碼</span>':'<span class="stt ok">啟用</span>';
+const uRows=()=>{const k=uf.q.trim().toLowerCase();return D.users.filter(u=>(!k||(u.u+u.n).toLowerCase().includes(k))&&(!uf.r||u.r===+uf.r)&&(!uf.s||(uf.s==='on')===u.on)).map(u=>`<tr><td data-l="姓名"><b>${e2(u.n)}</b></td><td data-l="帳號">${e2(u.u)}</td><td data-l="角色">${e2(rn(u.r))}</td><td data-l="狀態">${stt(u)}</td><td data-l="最後登入">${tm(u.last)}</td><td class="act">${u.lock?`<button class="btn" data-ad="unlock:${u.id}">解除鎖定</button> `:''}<button class="btn" data-ad="edit:${u.id}">編輯</button></td></tr>`).join('')||'<tr><td colspan="6">沒有符合條件的使用者</td></tr>'};
+const vUsers=()=>`<div class="card rw sp"><div class="rw"><input type="search" data-adu="q" aria-label="搜尋姓名或帳號" placeholder="搜尋姓名或帳號" value="${e2(uf.q)}"><select data-adu="r" aria-label="角色"><option value="">全部角色</option>${opt(ROLES,uf.r)}</select><select data-adu="s" aria-label="狀態">${opt([['','全部狀態'],['on','啟用'],['off','已停用']],uf.s)}</select></div><button class="btn p" data-ad="add">新增使用者</button></div><div class="card"><table class="stk"><thead><tr><th>姓名</th><th>帳號</th><th>角色</th><th>狀態</th><th>最後登入</th><th></th></tr></thead><tbody id="adUb">${uRows()}</tbody></table></div><div class="lgl hlp">使用者只能停用，不能刪除，過去的操作紀錄才找得到人。</div>`;
+function uDlg(u){
+dlg(u?'編輯使用者':'新增使用者',`<label class="f">姓名<input id="adN" maxlength="50" value="${e2(u&&u.n)}"></label><label class="f">帳號（英文、數字，建立後不能修改）<input id="adA" maxlength="30" autocapitalize="none" autocomplete="off" value="${e2(u&&u.u)}" ${u?'disabled':''}></label><label class="f">角色<select id="adR">${opt(ROLES.map(r=>[r[0],r[1]+(r[0]===1?'':'（尚未設定權限）')]),u?u.r:1)}</select></label>${u?`<div class="rw" style="margin-top:14px"><button type="button" class="btn" id="adP">重設密碼</button><button type="button" class="btn" id="adS">${u.on?'停用帳號':'重新啟用'}</button></div>`:'<p class="lgl" style="margin-top:12px">儲存後會產生一組臨時密碼。</p>'}`,'儲存',()=>{
+const n=q('#adN').value.trim(),a=q('#adA').value.trim(),r=+q('#adR').value;if(!n)return'請填寫姓名';
+if(!u){if(!/^[a-zA-Z0-9._-]{3,30}$/.test(a))return'帳號需為 3 到 30 個英文、數字或 . _ -';if(D.users.some(x=>x.u.toLowerCase()===a.toLowerCase()))return'這個帳號已經有人使用';const x={id:++D.seq,u:a,n,r,on:true,last:0,must:true};D.users.push(x);log('新增使用者 '+a);return once(x)}
+if(u.on&&u.r===1&&r!==1&&admins().length===1)return'這是最後一位系統管理員，不能改成其他角色';
+const c=[];if(u.n!==n)c.push(['姓名',u.n,n]);if(u.r!==r)c.push(['角色',rn(u.r),rn(r)]);if(c.length){u.n=n;u.r=r;log('修改使用者 '+u.u,c);toast('已儲存')}});
+if(!u)return;
+q('#adP').onclick=()=>sure('重設密碼',u.n+' 目前的密碼會失效，並登出所有裝置。','重設密碼',()=>{u.must=true;u.lock=false;D.sess=D.sess.filter(s=>s.uid!==u.id||s.cur);log('重設密碼 '+u.u);return once(u)});
+q('#adS').onclick=()=>{if(!u.on){u.on=true;log('重新啟用 '+u.u);dg.close();toast('已重新啟用');render();return}
+if(u===me()){q('#adE').textContent='不能停用自己的帳號';return}
+if(u.r===1&&admins().length===1){q('#adE').textContent='這是最後一位系統管理員，不能停用';return}
+sure('停用帳號',u.n+' 會立即登出所有裝置，之後無法登入。需要時可以重新啟用。','停用帳號',()=>{u.on=false;D.sess=D.sess.filter(s=>s.uid!==u.id);log('停用使用者 '+u.u);toast('已停用')})}}
+
+/* 角色與權限：只展示 */
+const vRoles=()=>{const all=rid===1,bx=l=>`<input type="checkbox" disabled ${all?'checked':''} aria-label="${l}">`;return `<div class="card"><b>權限目前只供展示，不能勾選</b><div class="lgl" style="margin-top:4px">目前只有系統管理員，擁有全部權限。其他角色等系統確認後再設定；正式系統由系統管理員在這裡勾選，儲存後立即生效。</div></div>
+<div class="rg"><div class="card"><div class="rl">${ROLES.map(([id,n])=>`<button data-ad="role:${id}" ${id===rid?'aria-current="true"':''}><b>${n}</b><span class="lgl">${D.users.filter(u=>u.r===id).length} 人・${id===1?'全部權限':'尚未設定'}</span></button>`).join('')}</div><button class="btn" disabled style="width:100%;margin-top:10px">新增角色</button></div>
+<div class="card"><div class="rw sp"><h2>${rn(rid)}</h2><button class="btn p" disabled>儲存權限</button></div><table class="pm" style="margin-top:8px"><thead><tr><th>功能</th><th class="c">查看</th><th class="c">修改</th></tr></thead><tbody>${PM.map(([g,l])=>`<tr class="g"><td colspan="3">${g}</td></tr>`+l.map(([n,v,m,x])=>`<tr><td>${n}${x?`<div><label class="lgl">${bx(n+' '+x)}${x}</label></div>`:''}</td><td class="c">${v?bx(n+' 查看'):''}</td><td class="c">${m?bx(n+' 修改'):''}</td></tr>`).join('')).join('')}</tbody></table></div></div>`};
+
+/* 登入中的裝置 */
+const vSess=()=>`<div class="card"><div class="lgl hlp" style="margin-bottom:6px">手機遺失或同仁離職時，可以從這裡強制登出。登出後，該裝置下一次操作就會回到登入頁。</div><table class="stk"><thead><tr><th>使用者</th><th>裝置</th><th>IP 位址</th><th>登入時間</th><th>最後使用</th><th></th></tr></thead><tbody>${D.sess.map(s=>`<tr><td data-l="使用者"><b>${e2(uN(s.uid))}</b></td><td data-l="裝置">${e2(s.d)}</td><td data-l="IP 位址">${e2(s.ip)}</td><td data-l="登入時間">${tm(s.at)}</td><td data-l="最後使用">${tm(s.seen)}</td><td class="act">${s.cur?'<span class="stt ok">目前裝置</span>':`<button class="btn" data-ad="kick:${s.id}">強制登出</button>`}</td></tr>`).join('')}</tbody></table></div>`;
+
+/* 操作紀錄：發貨單讀取體驗版的修改紀錄，其他為範例 */
+const allLogs=()=>[...D.logs,...[...orders,...voided].flatMap(o=>(o.log||[]).map(l=>({t:Date.parse(String(l.t).replace(' ','T')+':00Z'),w:'體驗版操作',k:'發貨單',m:o.id+'｜'+l.m})))].filter(x=>x.t>0).sort((a,b)=>b.t-a.t);
+const LMAX=100;
+const lRows=()=>{const k=lf.q.trim().toLowerCase(),l=allLogs().filter(x=>(!k||(x.w+x.m+(x.c||[]).flat().join()).toLowerCase().includes(k))&&(!lf.k||x.k===lf.k)&&(!lf.a||dy(x.t)>=lf.a)&&(!lf.b||dy(x.t)<=lf.b));
+return (l.slice(0,LMAX).map(x=>`<tr><td data-l="時間" style="white-space:nowrap">${tm(x.t)}</td><td data-l="人員">${e2(x.w)}</td><td data-l="類別">${e2(x.k)}</td><td data-l="內容"><div style="overflow-wrap:anywhere">${e2(x.m)}${(x.c||[]).map(c=>`<div class="lgl">${e2(c[0])}：${e2(c[1])} → ${e2(c[2])}</div>`).join('')}</div></td></tr>`).join('')||'<tr><td colspan="4">沒有符合條件的紀錄</td></tr>')+(l.length>LMAX?`<tr><td colspan="4" class="lgl">共 ${l.length} 筆，只顯示最新 ${LMAX} 筆，請用條件縮小範圍</td></tr>`:'')};
+const vLogs=()=>`<div class="card rw"><input type="search" data-adl="q" aria-label="搜尋人員或內容" placeholder="搜尋人員、單號或內容" value="${e2(lf.q)}"><select data-adl="k" aria-label="類別"><option value="">全部類別</option>${opt(['發貨單','帳號','登入','設定','系統'].map(x=>[x,x]),lf.k)}</select><label class="rw">從 <input type="date" data-adl="a" value="${e2(lf.a)}"></label><label class="rw">到 <input type="date" data-adl="b" value="${e2(lf.b)}"></label><button class="btn" data-ad="lclr">清除條件</button></div><div class="card"><table class="stk"><thead><tr><th>時間</th><th>人員</th><th>類別</th><th>內容</th></tr></thead><tbody id="adLb">${lRows()}</tbody></table></div><div class="lgl hlp">「發貨單」類別是體驗版裡真正的修改紀錄，每張單保留最近 30 筆，其他類別為範例。正式系統會記錄操作人並全部保留，任何人都不能修改或刪除。</div>`;
+
+/* 系統狀態：示意 */
+const vSys=()=>{const d=n=>dy(Date.now()-n*24*HR).replace(/-/g,'/');return `<div class="card"><b>系統狀態為示意畫面</b><div class="lgl" style="margin-top:4px">正式系統在第四階段製作，這裡顯示的不是體驗版的實際狀態。</div></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:10px">${[['資料庫','正常','ok','備份由雲端主機負責'],['定時檢查','正常','ok','每天 08:00、16:00（系統時區）'],['小倉助理','未連線','warn','不影響系統其他功能']].map(x=>`<div class="card" style="margin:0"><div class="lgl">${x[0]}</div><b class="stt ${x[2]}" style="font-size:17px;margin:4px 0">${x[1]}</b><div class="lgl">${x[3]}</div></div>`).join('')}</div>
+<div class="card"><h2>定時檢查紀錄</h2><table class="stk"><thead><tr><th>執行時段</th><th>結果</th><th>說明</th></tr></thead><tbody>${[[1,'16:00','ok','完成','發出 2 則提醒'],[1,'08:00','ok','完成','沒有需要提醒的項目'],[2,'16:00','bad','失敗','資料庫暫時無法連線']].map(x=>`<tr><td data-l="執行時段">${d(x[0])} ${x[1]}</td><td data-l="結果"><span class="stt ${x[2]}">${x[3]}</span></td><td data-l="說明">${x[4]}</td></tr>`).join('')}</tbody></table></div>
+<div class="card"><h2>Excel 匯入紀錄</h2><table class="stk"><thead><tr><th>日期</th><th>匯入人</th><th>類別</th><th>結果</th></tr></thead><tbody><tr><td data-l="日期">${d(1)}</td><td data-l="匯入人">範例使用者一</td><td data-l="類別">發貨單</td><td data-l="結果">新增 12 筆，警告 1 筆</td></tr></tbody></table></div>`};
+
+/* 登入頁預覽：不檢查真正的帳號，不儲存輸入內容 */
+const pwF=(id,l)=>`<label class="f" for="${id}">${l}</label><div class="pw"><input id="${id}" type="password" autocomplete="off" style="width:100%;margin-top:4px;min-height:42px"><button type="button" data-ad="eye:${id}">顯示</button></div>`;
+const RULE=[['至少 10 個字',a=>a.length>=10],['不可包含帳號',a=>a&&!a.toLowerCase().includes('admin')],['兩次輸入相同',(a,b)=>a&&a===b]],LOCKED='登入失敗次數過多，請 15 分鐘後再試，或聯絡系統管理員。';
+const vLogin=()=>`<div class="rw"><button class="btn" data-ad="scr:">返回後台</button><button class="btn ${scr==='login'?'p':''}" data-ad="scr:login">登入頁</button><button class="btn ${scr==='first'?'p':''}" data-ad="scr:first">首次登入修改密碼</button></div><div class="lgw">${scr==='login'?`<form class="card" data-adf="login"><h2 style="font-size:22px">Little net</h2><label class="f">帳號<input id="adU" autocomplete="off" autocapitalize="none" spellcheck="false" style="min-height:42px"></label>${pwF('adW','密碼')}<p class="er" id="adLe" role="alert"></p><button class="btn p go">登入</button><p class="lgl" style="margin-top:12px">忘記密碼請聯絡系統管理員重設。</p></form><p class="lgl">預覽操作：帳號 admin、密碼 admin 會進入修改密碼頁；連續輸入錯誤 5 次可看鎖定畫面。請勿輸入真實密碼。</p>`:`<form class="card" data-adf="first"><h2 style="font-size:22px">設定新密碼</h2><p class="lgl" style="margin-top:4px">目前使用的是預設或臨時密碼，請先修改才能繼續。</p>${pwF('adP1','新密碼')}${pwF('adP2','再輸入一次')}<ul class="ru" id="adRu">${RULE.map(r=>`<li>${r[0]}</li>`).join('')}</ul><button class="btn p go" id="adGo" disabled>儲存並登入</button></form><p class="lgl">可以使用好記的一句話當密碼，不強制大小寫或符號。請勿輸入真實密碼。</p>`}</div>`;
+
+const PG=[['users','使用者',vUsers],['roles','角色與權限',vRoles],['sess','登入中的裝置',vSess],['logs','操作紀錄',vLogs],['sys','系統狀態',vSys]];
+const view=()=>`<div class="adm">${scr?vLogin():`<div class="card"><div class="rw sp"><div><b>後台</b><div class="lgl">展示用：帳號與裝置為範例資料，這裡的操作不影響其他頁籤。正式系統只有系統管理員能進入。</div></div><div class="rw"><button class="btn" data-ad="scr:login">預覽登入頁</button><button class="btn" data-ad="reset">還原範例資料</button></div></div><div class="rw" role="group" aria-label="後台頁面" style="margin-top:10px">${PG.map(([k,t])=>`<button class="btn ${pg===k?'p':''}" ${pg===k?'aria-current="page"':''} data-ad="pg:${k}">${t}</button>`).join('')}</div></div>${PG.find(x=>x[0]===pg)[2]()}`}</div>`;
+
+const act={
+pg:v=>{pg=v;render()},scr:v=>{scr=v;fails=0;render()},role:v=>{rid=+v;render()},add:()=>uDlg(),edit:v=>uDlg(D.users.find(u=>u.id===+v)),
+unlock:v=>{const u=D.users.find(x=>x.id===+v);u.lock=false;log('解除登入鎖定 '+u.u);toast('已解除鎖定');render()},
+kick:v=>{const s=D.sess.find(x=>x.id===+v);sure('強制登出',uN(s.uid)+' 在「'+s.d+'」會被登出。','強制登出',()=>{D.sess=D.sess.filter(x=>x!==s);log('強制登出 '+uN(s.uid)+'（'+s.d+'）',null,'登入');toast('已登出該裝置')})},
+lclr:()=>{lf={q:'',k:'',a:'',b:''};render()},
+reset:()=>sure('還原範例資料','後台的帳號、裝置與範例紀錄會回到最初狀態。發貨單等其他資料不受影響。','還原',()=>{D=sample();sv();toast('已還原後台範例資料')}),
+eye:(v,b)=>{const i=q('#'+v),s=i.type==='password';i.type=s?'text':'password';b.textContent=s?'隱藏':'顯示'}};
+const app=document.getElementById('app');
+app.addEventListener('click',e=>{const b=e.target.closest('[data-ad]');if(!b||b.disabled)return;const[k,v]=b.dataset.ad.split(':');act[k](v,b)});
+app.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(d.adu){uf[d.adu]=t.value;q('#adUb').innerHTML=uRows()}else if(d.adl){lf[d.adl]=t.value;q('#adLb').innerHTML=lRows()}
+else if(t.id==='adP1'||t.id==='adP2'){const a=q('#adP1').value,b=q('#adP2').value,ok=RULE.map(r=>!!r[1](a,b));document.querySelectorAll('#adRu li').forEach((l,i)=>l.className=ok[i]?'y':'');q('#adGo').disabled=ok.includes(false)}});
+app.addEventListener('submit',e=>{const f=e.target.dataset.adf;if(!f)return;e.preventDefault();
+if(f==='first'){scr='';toast('密碼已更新（展示用，未儲存）');render();return}
+const er=q('#adLe'),u=q('#adU').value.trim(),w=q('#adW').value;if(fails>=5){er.textContent=LOCKED;return}if(!u||!w){er.textContent='請輸入帳號和密碼';return}
+if(u==='admin'&&w==='admin'){scr='first';render();return}fails++;q('#adW').value='';er.textContent=fails>=5?LOCKED:'帳號或密碼錯誤'});
+return{view}})();
 try{const s=JSON.parse(localStorage.getItem('shipdash_v1')||'null');if(s){if(s.orders)orders=s.orders;if(s.prodLog)prodLog=s.prodLog;if(s.cap)cap=s.cap;if(s.voided)voided=s.voided;if(s.oqcLog)oqcLog=s.oqcLog;if(s.zones)zones=s.zones;zones.forEach(z=>{if(z&&z.name)z.name=z.name.replace('捆線','包裝')});if(s.P)P=s.P;if(s.shipped)shipped=s.shipped;if(s.customers)customers=s.customers;if(s.vessels)vessels=s.vessels;if(s.invoices)invoices=s.invoices;prodLines=s.prodLines||[];if(s.lcap)lcap=s.lcap;if(s.carriers)carriers=s.carriers;if(s.impLog)impLog=s.impLog}}catch(e){}
 orders.forEach(o=>{o.so=o.so||'';o.ctrs=o.ctrs||[];o.log=o.log||[];o.vid=o.vid||'';o.inv=o.inv||'';o.cutoff=o.cutoff||'';o.files=o.files||[]});
 orders.forEach(o=>{if(o.vessel===undefined){const v=vessels.find(x=>x.id===o.vid);o.vessel=v?v.vessel:'';o.voyage=v?v.voyage:''}if(o.invNo===undefined){const i=invoices.find(x=>x.id===o.inv);o.invNo=i?i.no:'';o.invDate=i?(i.date||''):'';o.invCur=i?(i.cur||''):'';o.invAmt=i?(i.amt||''):'';o.invTerm=i?(i.term||''):'';o.invNote=i?(i.note||''):''}});
