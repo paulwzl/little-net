@@ -1,0 +1,19 @@
+# 每週檢查更新，有新版本時自動建立 PR
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  # 第二階段建立 backend/requirements.txt 後，移除下面四行開頭的「# 」
+  # - package-ecosystem: pip
+  #   directory: /backend
+  #   schedule:
+  #     interval: weekly
+
+  # 第二階段建立 frontend/package.json 後，移除下面四行開頭的「# 」
+  # - package-ecosystem: npm
+  #   directory: /frontend
+  #   schedule:
+  #     interval: weekly
