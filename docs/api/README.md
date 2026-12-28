@@ -23,6 +23,8 @@
 ### 權限
 
 - 每個 API 都在後端檢查權限，不能只靠前端隱藏按鈕。
+- 刪除客戶、料號、物流業者，以及修改料號與品名，只限系統管理員，不能在角色權限中開放給其他角色。
+- 已被發貨單使用（含已作廢）的客戶、料號、物流業者，系統管理員也不能刪除，回傳 409。
 - 各角色能使用哪些 API，待權限表定案後補上。
 
 ### 回傳內容
@@ -48,7 +50,7 @@
 | 401 | 未登入或登入逾時 | |
 | 403 | 沒有權限 | |
 | 404 | 找不到資料 | |
-| 409 | 違反卡控，或資料已被更新 | 發票號碼重複、數量超過產出 |
+| 409 | 違反卡控，或資料已被更新 | 發票號碼重複、料號已停用 |
 | 422 | 格式錯誤或缺少必填欄位 | 日期格式錯誤 |
 | 429 | 嘗試次數過多 | 連續登入失敗 |
 
@@ -100,18 +102,15 @@
 |---|---|---|---|
 | GET、POST | `/customers` | 客戶清單、新增 | `customers` |
 | GET、PATCH | `/customers/{id}` | 查看、修改、停用 | `customers`、`customer_destinations` |
+| DELETE | `/customers/{id}` | 刪除沒有使用過的客戶與其收貨地點，只限系統管理員 | `customers`、`customer_destinations` |
 | POST | `/customers/{id}/destinations` | 新增收貨地點 | `customer_destinations` |
 | PATCH | `/destinations/{id}` | 修改、停用收貨地點 | `customer_destinations` |
 | GET、POST | `/carriers` | 物流業者清單、新增 | `carriers` |
 | GET、PATCH | `/carriers/{id}` | 查看、修改、停用 | `carriers` |
+| DELETE | `/carriers/{id}` | 刪除沒有使用過的物流業者，只限系統管理員 | `carriers` |
 | GET、POST | `/parts` | 料號清單、新增 | `parts` |
-| GET、PATCH | `/parts/{id}` | 查看、修改、停用 | `parts` |
-| GET、POST | `/production-lines` | 產線清單、新增 | `production_lines` |
-| GET、PATCH | `/production-lines/{id}` | 查看、修改、停用 | `production_lines` |
-| PUT | `/production-lines/{id}/parts` | 設定可生產料號 | `production_line_parts` |
-| PUT | `/production-lines/{id}/capacities/{date}` | 設定某一天的產能 | `production_line_capacities` |
-| GET、POST | `/zones` | 儲區清單、新增 | `zones` |
-| GET、PATCH | `/zones/{id}` | 查看、修改、停用 | `zones` |
+| GET、PATCH | `/parts/{id}` | 查看、停用、重新啟用；修改料號與品名只限系統管理員 | `parts` |
+| DELETE | `/parts/{id}` | 刪除沒有使用過的料號，只限系統管理員 | `parts` |
 
 #### 系統設定
 
@@ -122,7 +121,7 @@
 
 ### 第三階段
 
-#### 發貨單與排程
+#### 發貨單與建議日期
 
 | 方法 | 網址 | 用途 | 資料表 |
 |---|---|---|---|
@@ -132,29 +131,8 @@
 | POST | `/shipping-orders/{id}/void` | 作廢，須填原因 | `shipping_orders` |
 | POST | `/shipping-orders/{id}/unvoid` | 取消作廢，須填原因 | `shipping_orders` |
 | GET | `/shipping-orders/{id}/audit-logs` | 該單的修改紀錄 | `audit_logs` |
-| GET | `/schedule` | 所有發貨單的排程結果 | 即時計算 |
-| GET | `/shipping-orders/{id}/schedule` | 單張發貨單的排程結果 | 即時計算 |
-
-#### 生產與 OQC
-
-| 方法 | 網址 | 用途 | 資料表 |
-|---|---|---|---|
-| GET、POST | `/production-records` | 產出清單、登錄產出 | `production_records` |
-| DELETE | `/production-records/{id}` | 刪除尚未使用的產出 | `production_records` |
-| GET、POST | `/oqc-inspections` | 檢驗清單、登錄檢驗 | `oqc_inspections` |
-| DELETE | `/oqc-inspections/{id}` | 刪除檢驗紀錄 | `oqc_inspections` |
-
-#### 庫存與出貨
-
-| 方法 | 網址 | 用途 | 資料表 |
-|---|---|---|---|
-| GET | `/stock-items` | 各儲區目前的庫存 | `stock_items` |
-| GET | `/stock-movements` | 庫存異動紀錄 | `stock_movements` |
-| POST | `/stock/receive` | 產出進倉 | `stock_items`、`stock_movements` |
-| POST | `/stock/move` | 移到其他儲區 | `stock_items`、`stock_movements` |
-| POST | `/stock/ship` | 標示已出貨 | `stock_items`、`stock_movements` |
-| POST | `/stock/unship` | 取消出貨，放回儲位 | `stock_items`、`stock_movements` |
-| POST | `/stock/remove` | 移除庫存明細 | `stock_items`、`stock_movements` |
+| GET | `/schedule` | 所有發貨單的緩衝天數、建議取 SO／航班與叫櫃／派車區間 | 即時計算 |
+| GET | `/shipping-orders/{id}/schedule` | 單張發貨單的緩衝天數與建議區間 | 即時計算 |
 
 #### 關務與運輸
 

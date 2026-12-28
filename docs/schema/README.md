@@ -1,14 +1,14 @@
 # 資料庫 schema 設計
 
-本文件說明正式系統的資料表，依體驗版（`draft/index.html`）實際儲存的資料整理，共 28 張。目前是設計稿，討論定案後，第二階段起依各階段在 `backend/app/models/` 建立，並以 Alembic 產生變更紀錄。
+本文件說明正式系統的資料表，依體驗版（`draft/index.html`）實際儲存的資料整理，共 20 張。目前是設計稿，討論定案後，第二階段起依各階段在 `backend/app/models/` 建立，並以 Alembic 產生變更紀錄。
 
 資料庫 schema 以程式碼為準。修改資料表時，請同步更新本文件。
 
 ## 設計原則
 
-- **連結主檔**：客戶、料號、產線、業者以編號連結主檔，不直接存文字，改名時不會對不起來。
-- **計算結果不儲存**：排程、甘特圖、是否逾期、總數量等，由服務層即時計算。
-- **停用而不刪除**：已被使用的主檔改為停用，發貨單改為作廢，保留歷史紀錄。
+- **連結主檔**：客戶、料號、業者以編號連結主檔，不直接存文字，改名時不會對不起來。
+- **計算結果不儲存**：建議日期、甘特圖、是否逾期、總數量等，由服務層即時計算。
+- **停用而不刪除**：已被使用的主檔改為停用，發貨單改為作廢，保留歷史紀錄。沒有使用過的客戶、料號、物流業者才能刪除，而且只限系統管理員。
 - **時間**：時間點一律存世界標準時間（UTC），依系統時區顯示。出貨日、截關日等人工填寫的日期只存日期，不換算。
 - **附件**：資料庫只存檔案資訊，檔案本身放在附件儲存空間。
 
@@ -30,18 +30,10 @@
 | 主檔 | `customers` | 客戶 | 第二階段 |
 | 主檔 | `customer_destinations` | 收貨地點 | 第二階段 |
 | 主檔 | `carriers` | 物流業者 | 第二階段 |
-| 主檔 | `production_lines` | 產線 | 第二階段 |
 | 主檔 | `parts` | 料號 | 第二階段 |
-| 主檔 | `production_line_parts` | 產線可生產料號 | 第二階段 |
-| 主檔 | `production_line_capacities` | 產線每日產能 | 第二階段 |
-| 主檔 | `zones` | 儲區 | 第二階段 |
 | 設定 | `system_settings` | 系統設定 | 第二階段 |
 | 發貨單 | `shipping_orders` | 發貨單 | 第三階段 |
 | 發貨單 | `shipping_order_lines` | 料號明細 | 第三階段 |
-| 生產與倉儲 | `production_records` | 產出紀錄 | 第三階段 |
-| 生產與倉儲 | `oqc_inspections` | OQC 檢驗 | 第三階段 |
-| 生產與倉儲 | `stock_items` | 儲區庫存 | 第三階段 |
-| 生產與倉儲 | `stock_movements` | 庫存異動 | 第三階段 |
 | 關務與運輸 | `customs_details` | 關務資料 | 第三階段 |
 | 關務與運輸 | `packing_items` | Packing List 明細 | 第三階段 |
 | 關務與運輸 | `transports` | 貨櫃與派車 | 第三階段 |
@@ -65,7 +57,6 @@ erDiagram
   parts["料號"]
   shipping_orders["發貨單"]
   shipping_order_lines["料號明細"]
-  oqc_inspections["OQC 檢驗"]
   customs_details["關務資料"]
   packing_items["Packing List 明細"]
   transports["貨櫃與派車"]
@@ -75,7 +66,6 @@ erDiagram
   customer_destinations |o--o{ shipping_orders : "收貨地點"
   shipping_orders ||--o{ shipping_order_lines : "發貨單"
   parts ||--o{ shipping_order_lines : "料號"
-  shipping_orders ||--o{ oqc_inspections : "發貨單"
   shipping_orders ||--o| customs_details : "發貨單"
   carriers |o--o{ customs_details : "物流業者"
   shipping_orders ||--o{ packing_items : "發貨單"
@@ -83,34 +73,6 @@ erDiagram
   shipping_orders ||--o{ transports : "發貨單"
   shipping_orders ||--o{ attachments : "發貨單"
   transports |o--o{ attachments : "貨櫃照片所屬的貨櫃"
-  oqc_inspections |o--o{ attachments : "所屬的 OQC 檢驗"
-```
-
-### 生產與倉儲
-
-```mermaid
-erDiagram
-  production_lines["產線"]
-  parts["料號"]
-  production_line_parts["產線可生產料號"]
-  production_line_capacities["產線每日產能"]
-  zones["儲區"]
-  shipping_orders["發貨單"]
-  shipping_order_lines["料號明細"]
-  production_records["產出紀錄"]
-  stock_items["儲區庫存"]
-  stock_movements["庫存異動"]
-  production_lines ||--o{ production_line_parts : "產線"
-  parts ||--o{ production_line_parts : "料號"
-  production_lines ||--o{ production_line_capacities : "產線"
-  production_lines ||--o{ shipping_order_lines : "指定產線"
-  shipping_order_lines ||--o{ production_records : "發貨單的料號明細"
-  production_lines ||--o{ production_records : "實際生產的產線"
-  zones ||--o{ stock_items : "所在儲區"
-  shipping_orders |o--o{ stock_items : "發貨單"
-  production_records |o--o{ stock_items : "來源產出"
-  stock_items ||--o{ stock_movements : "庫存"
-  zones |o--o{ stock_movements : "來源儲區、目的儲區"
 ```
 
 ### 帳號、設定與通知
@@ -124,7 +86,6 @@ erDiagram
   audit_logs["操作紀錄"]
   system_settings["系統設定"]
   shipping_orders["發貨單"]
-  stock_movements["庫存異動"]
   transports["貨櫃與派車"]
   attachments["附件"]
   notifications["通知紀錄"]
@@ -138,7 +99,6 @@ erDiagram
   shipping_orders |o--o{ audit_logs : "相關發貨單"
   users |o--o{ system_settings : "最後修改人"
   users |o--o{ shipping_orders : "作廢人"
-  users |o--o{ stock_movements : "操作人"
   users |o--o{ attachments : "上傳人"
   users ||--o{ notifications : "收件人"
   shipping_orders |o--o{ notifications : "相關發貨單"
@@ -158,7 +118,7 @@ erDiagram
 | `updated_at` | timestamptz | 最後修改時間；只能新增的資料表不使用 |
 | `version` | integer | 版本，每次修改加 1，避免多人同時編輯時互相覆蓋 |
 
-使用 `version` 的資料表：`customers`、`customer_destinations`、`carriers`、`production_lines`、`parts`、`zones`、`system_settings`、`shipping_orders`、`customs_details`、`transports`、`stock_items`。
+使用 `version` 的資料表：`customers`、`customer_destinations`、`carriers`、`parts`、`system_settings`、`shipping_orders`、`customs_details`、`transports`。
 
 ## 欄位說明
 
@@ -263,58 +223,14 @@ erDiagram
 | `phone` | text | 否 | 電話 |
 | `is_active` | boolean | 是 | 是否啟用 |
 
-#### `production_lines` 產線
-
-板、箱、件的產能分開設定。
-
-| 欄位 | 型別 | 必填 | 說明 |
-|---|---|---|---|
-| `code` | text | 是 | 產線代號，不可重複（不分大小寫） |
-| `name` | text | 否 | 名稱 |
-| `capacity_pallet` | integer | 是 | 日產出（板） |
-| `capacity_box` | integer | 是 | 日產出（箱） |
-| `capacity_piece` | integer | 是 | 日產出（件） |
-| `is_active` | boolean | 是 | 是否啟用 |
-
 #### `parts` 料號
+
+品名以此表為準，發貨單只顯示、不另外儲存。已被發貨單使用的料號不能修改料號，也不能刪除，可改為停用。修改料號與品名、刪除料號只限系統管理員；其他角色依權限新增、停用與重新啟用。
 
 | 欄位 | 型別 | 必填 | 說明 |
 |---|---|---|---|
 | `part_no` | text | 是 | 料號，不可重複（不分大小寫） |
 | `name` | text | 否 | 品名 |
-| `is_active` | boolean | 是 | 是否啟用 |
-
-#### `production_line_parts` 產線可生產料號
-
-同一產線的同一料號不可重複。
-
-| 欄位 | 型別 | 必填 | 說明 |
-|---|---|---|---|
-| `line_id` | bigint | 是 | 產線（連結 `production_lines`） |
-| `part_id` | bigint | 是 | 料號（連結 `parts`） |
-
-#### `production_line_capacities` 產線每日產能
-
-只記錄和預設產能不同的日期。同一產線、日期、單位不可重複。
-
-| 欄位 | 型別 | 必填 | 說明 |
-|---|---|---|---|
-| `line_id` | bigint | 是 | 產線（連結 `production_lines`） |
-| `work_date` | date | 是 | 日期 |
-| `unit` | text | 是 | 板、箱、件 |
-| `capacity` | integer | 是 | 當日產能，0 表示停工 |
-
-#### `zones` 儲區
-
-| 欄位 | 型別 | 必填 | 說明 |
-|---|---|---|---|
-| `name` | text | 是 | 儲區名稱，不可重複 |
-| `kind` | text | 是 | store 儲區、temp 臨時儲區、work 作業區、stage 待出貨儲位 |
-| `function` | text | 否 | oqc 檢驗、pack 包裝、seal 封膜、box 分箱稱重 |
-| `uses` | text[] | 是 | 待出貨儲位的用途，例如海運整櫃、空運、共用 |
-| `dimension` | text | 否 | 尺寸 |
-| `capacity_pallet` | integer | 否 | 容量（板），作業區不限 |
-| `sort_order` | integer | 是 | 顯示順序 |
 | `is_active` | boolean | 是 | 是否啟用 |
 
 ### 設定
@@ -334,15 +250,11 @@ erDiagram
 | 設定代碼 | 說明 | 預設 |
 |---|---|---|
 | `timezone` | 系統時區 | `Asia/Taipei` |
-| `oqc_days` | OQC 檢驗天數 | 1 |
-| `post_process_days` | 後段處理天數 | 1 |
 | `dispatch_lead_days` | 叫櫃／派車前置天數 | 2 |
-| `auto_complete_production` | 發貨單建立後自動完成產出 | 關 |
-| `oqc_gate` | OQC 未合格時：`block` 阻擋、`warn` 只提醒 | `block` |
 | `is_bonded` | 是否為保稅區 | 否 |
 | `container_optimization` | 貨櫃最佳化：開關、每日可裝櫃數、場外與場內超期費率 | 關 |
 | `gantt_visibility` | 甘特圖顯示項目 | 全部顯示 |
-| `notifications` | 提醒通知：總開關、截關、場外 Freetime、OQC 逾期、產出完成 | 全部開啟 |
+| `notifications` | 提醒通知：總開關、截關、場外 Freetime | 全部開啟 |
 | `assistant` | 小倉助理：開關、讀取功能 | 開啟 |
 
 ### 發貨單
@@ -357,6 +269,7 @@ erDiagram
 | `customer_id` | bigint | 是 | 客戶（連結 `customers`） |
 | `destination_id` | bigint | 否 | 收貨地點（連結 `customer_destinations`） |
 | `ship_date` | date | 是 | 出貨日 |
+| `expected_ready_date` | date | 否 | 預計備齊日，人工填寫；空白時不計算緩衝天數與建議區間 |
 | `transport_mode` | text | 是 | 海運、空運、陸運、快遞 |
 | `pack_type` | text | 是 | 整櫃、併櫃、整板、散箱、整車、散貨 |
 | `note` | text | 否 | 備註 |
@@ -373,59 +286,8 @@ erDiagram
 |---|---|---|---|
 | `order_id` | bigint | 是 | 發貨單（連結 `shipping_orders`） |
 | `part_id` | bigint | 是 | 料號（連結 `parts`） |
-| `line_id` | bigint | 是 | 指定產線（連結 `production_lines`） |
 | `quantity` | integer | 是 | 數量，至少 1 |
 | `sort_order` | integer | 是 | 顯示順序 |
-
-### 生產與倉儲
-
-#### `production_records` 產出紀錄
-
-| 欄位 | 型別 | 必填 | 說明 |
-|---|---|---|---|
-| `order_line_id` | bigint | 是 | 發貨單的料號明細（連結 `shipping_order_lines`） |
-| `line_id` | bigint | 是 | 實際生產的產線（連結 `production_lines`） |
-| `work_date` | date | 是 | 產出日期 |
-| `quantity` | integer | 是 | 產出數量，至少 1 |
-
-#### `oqc_inspections` OQC 檢驗
-
-有不合格數量時，必須填寫原因。
-
-| 欄位 | 型別 | 必填 | 說明 |
-|---|---|---|---|
-| `order_id` | bigint | 是 | 發貨單（連結 `shipping_orders`） |
-| `inspected_on` | date | 是 | 檢驗日 |
-| `inspector` | text | 否 | 檢驗人 |
-| `passed_quantity` | integer | 是 | 合格數量 |
-| `failed_quantity` | integer | 是 | 不合格數量 |
-| `failure_reason` | text | 否 | 不合格原因 |
-
-#### `stock_items` 儲區庫存
-
-每筆代表一批貨目前在哪個儲區，出貨後數量歸零並保留。
-
-| 欄位 | 型別 | 必填 | 說明 |
-|---|---|---|---|
-| `zone_id` | bigint | 是 | 所在儲區（連結 `zones`） |
-| `order_id` | bigint | 否 | 發貨單，尚未指定時空白（連結 `shipping_orders`） |
-| `production_record_id` | bigint | 否 | 來源產出（連結 `production_records`） |
-| `quantity` | integer | 是 | 目前數量，不可小於 0 |
-| `entered_at` | timestamptz | 是 | 進入目前儲區的時間 |
-| `staged_at` | timestamptz | 否 | 首次進入待出貨儲位的時間 |
-
-#### `stock_movements` 庫存異動
-
-只能新增。取消出貨時新增一筆反向紀錄，不刪除原紀錄。
-
-| 欄位 | 型別 | 必填 | 說明 |
-|---|---|---|---|
-| `stock_item_id` | bigint | 是 | 庫存（連結 `stock_items`） |
-| `kind` | text | 是 | receive 進倉、move 移區、ship 出貨、unship 取消出貨、remove 移除 |
-| `from_zone_id` | bigint | 否 | 來源儲區（連結 `zones`） |
-| `to_zone_id` | bigint | 否 | 目的儲區（連結 `zones`） |
-| `quantity` | integer | 是 | 異動數量，至少 1 |
-| `user_id` | bigint | 否 | 操作人（連結 `users`） |
 
 ### 關務與運輸
 
@@ -506,13 +368,12 @@ erDiagram
 
 #### `attachments` 附件
 
-只存檔案資訊，檔案本身放在附件儲存空間。貨櫃照片和 OQC 報告也放在這裡。
+只存檔案資訊，檔案本身放在附件儲存空間。貨櫃照片和驗貨報告也放在這裡。
 
 | 欄位 | 型別 | 必填 | 說明 |
 |---|---|---|---|
 | `order_id` | bigint | 是 | 發貨單（連結 `shipping_orders`） |
 | `transport_id` | bigint | 否 | 貨櫃照片所屬的貨櫃（連結 `transports`） |
-| `oqc_inspection_id` | bigint | 否 | 所屬的 OQC 檢驗（連結 `oqc_inspections`） |
 | `category` | text | 是 | Invoice、裝箱單、報關單、提單、進倉單、簽收單、驗貨報告、Email、照片、其他 |
 | `file_name` | text | 是 | 原始檔名 |
 | `content_type` | text | 是 | 檔案類型 |
@@ -529,7 +390,7 @@ erDiagram
 | 欄位 | 型別 | 必填 | 說明 |
 |---|---|---|---|
 | `user_id` | bigint | 是 | 收件人（連結 `users`） |
-| `kind` | text | 是 | cutoff 截關、freetime 場外到期、oqc_overdue OQC 逾期、production_done 產出完成 |
+| `kind` | text | 是 | cutoff 截關、freetime 場外到期 |
 | `order_id` | bigint | 否 | 相關發貨單（連結 `shipping_orders`） |
 | `transport_id` | bigint | 否 | 相關貨櫃（連結 `transports`） |
 | `due_date` | date | 否 | 到期日 |
@@ -576,11 +437,9 @@ erDiagram
 
 ## 寫入時的檢查
 
-以下規則由服務層在同一次交易中檢查，避免多人同時操作時數量不一致。
+以下規則由服務層在同一次交易中檢查，避免多人同時操作時資料不一致。
 
-- 各儲區庫存加上已出貨的數量，不可超過該筆產出的數量。
-- 移出 OQC 區的數量不可超過合格數量；設定為「只提醒」時，確認後仍可移動。
-- 臨時儲區只能由產線產出進入，且不可超過容量。
+- 發貨單只能選用啟用中的料號；料號停用後，原本已使用的發貨單仍可保留。
 - 海運整櫃已有貨櫃時不可清除 SO；已有貨櫃裝櫃完成時，SO 不可更改。
 - 已有貨櫃或派車紀錄時，不可改成不同類型的運輸方式，須先刪除紀錄。
 - SO（海運整櫃）、櫃號、發票號碼、分提單、快遞提單、陸運出貨單號已用於其他發貨單時，不可儲存。發貨單作廢後釋出號碼；取消作廢時，若號碼已被使用則不可取消。
