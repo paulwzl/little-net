@@ -2058,7 +2058,7 @@ const me=()=>D.users.find(u=>u.id===1),uN=id=>(D.users.find(u=>u.id===id)||{n:'�
 const dy=t=>{const p=tzP(+t,sysTz());return p.year+'-'+p.month+'-'+p.day};
 const admins=()=>D.users.filter(u=>u.on&&u.r===1);
 const opt=(l,v)=>l.map(([a,b])=>`<option value="${e2(a)}" ${String(a)===String(v)?'selected':''}>${e2(b)}</option>`).join('');
-const newPw=()=>{const s='abcdefghjkmnpqrstuvwxyz23456789';return[...crypto.getRandomValues(new Uint32Array(12))].map((n,i)=>(i&&i%4===0?'-':'')+s[n%s.length]).join('')};
+const newPw=()=>{const s='abcdefghjkmnpqrstuvwxyz23456789';return[...crypto.getRandomValues(new Uint8Array(96))].map(n=>n&31).filter(n=>n<s.length).slice(0,12).map((n,i)=>(i&&i%4===0?'-':'')+s[n]).join('')};
 
 /* 對話框：放在 body，畫面更新時不會被清掉 */
 let dg=null;
