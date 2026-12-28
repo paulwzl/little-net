@@ -19,6 +19,31 @@ export default defineConfig([
         'error',
         { terms: ['todo', 'fixme', 'hack', 'xxx'], location: 'anywhere' },
       ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'JSXAttribute[name.name="dangerouslySetInnerHTML"]',
+          message: '不使用 dangerouslySetInnerHTML',
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-exports': ['error', { restrictDefaultExports: { direct: true, named: true } }],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/api/**'],
+    rules: {
+      'no-restricted-globals': ['error', { name: 'fetch', message: '呼叫後端的函式放在 src/api/' }],
+      'no-restricted-properties': [
+        'error',
+        { object: 'window', property: 'fetch', message: '呼叫後端的函式放在 src/api/' },
+        { object: 'globalThis', property: 'fetch', message: '呼叫後端的函式放在 src/api/' },
+      ],
     },
   },
 ])
