@@ -143,7 +143,7 @@ h1{font-size:18px;margin:4px 0 10px}
 .oc .h{display:flex;justify-content:space-between;gap:8px;font-weight:700}
 .oc .r{color:var(--mut);font-size:13px}
 .st{padding:0 7px;border-radius:10px;font-size:12px;color:#fff;white-space:nowrap}
-.s-ok{background:var(--proc)}.s-tight{background:var(--call);color:#222}.s-late{background:var(--ship)}
+.s-ok{background:var(--proc)}.s-tight{background:var(--call);color:#222}.s-late{background:var(--ship)}.s-none{background:var(--soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}.fl-fig .fx rect{fill:var(--fxB);stroke:var(--fxL)}.fl-fig .fx.fx.fx.fx text,.fl-fig text.fx.fx.fx.fx{fill:var(--fxT)!important}:root{--fxB:#ECEEF0;--fxL:#D6D9DD;--fxT:#8B9199}:root[data-theme=dark]{--fxB:#2A2F33;--fxL:#363C41;--fxT:#7C848B}@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--fxB:#2A2F33;--fxL:#363C41;--fxT:#7C848B}}
 .fm{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .fm label{font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:2px}
 .fm input{font:inherit;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
@@ -330,11 +330,24 @@ dialog.adm{border:1px solid var(--line);border-radius:14px;background:var(--card
 @media (prefers-reduced-motion:reduce){.sv input[role=switch],.sv input[role=switch]::before{transition:none}}
 @media (forced-colors:active){.sv input[role=switch]{appearance:auto;-webkit-appearance:auto}.sv input[role=switch]::before{display:none}}
 @media (max-width:760px){.sv{grid-template-columns:minmax(0,1fr)}.sv-n{position:static;display:flex;flex-wrap:wrap;gap:6px}.sv-n button{width:auto;border-color:var(--line)}.sv-p{padding:2px 12px}.sv .ct input[type=text]{width:100%}.sv-r .ct.w{width:100%}}
+/* 左側選單：寬度 900px 以下改為「選單」按鈕開啟 */
+#top,#side{background:var(--card)}
+#top h1{background:none;margin:0;padding:0;font-size:18px}
+#side h2{margin:12px 0 2px;padding:0 10px;font-size:13px;font-weight:400;color:var(--mut)}#side h2:first-child{margin-top:0}
+#side button{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);border:0;background:none;border-radius:8px;padding:7px 10px;cursor:pointer}
+#side button.on{background:var(--acc);color:var(--accF);font-weight:700}
+@media (hover:hover){#side button:not(.on):hover{background:var(--soft)}}
+@media (min-width:901px){body{padding-left:212px}#top,#side{position:fixed;left:0;width:200px;z-index:30;border-right:1px solid var(--line)}#top{top:0;height:54px;padding:14px 18px 0}#side{top:54px;bottom:0;padding:4px 8px 16px;overflow-y:auto}#mBtn,#mNow,#mBg{display:none}}
+@media (max-width:900px){#top{display:flex;align-items:center;gap:10px;margin:-12px -12px 12px;padding:10px 12px;border-bottom:1px solid var(--line)}#mBtn{min-height:44px}#mNow{margin-left:auto;font-weight:700}
+#side{position:fixed;left:0;top:0;bottom:0;width:min(270px,82vw);z-index:46;padding:14px 10px calc(16px + env(safe-area-inset-bottom,0px));overflow-y:auto;overscroll-behavior:contain;visibility:hidden;transform:translateX(-100%)}#side button{min-height:44px}
+#mBg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:45}
+body.mo-open #side{visibility:visible;transform:none}body.mo-open #mBg{display:block}}
 </style>
 </head>
 <body>
-<h1>出貨排程系統</h1>
-<div class="tabs" id="tabs"></div>
+<header id="top"><button class="btn" id="mBtn" aria-expanded="false" aria-controls="side">選單</button><h1>出貨排程系統</h1><span id="mNow"></span></header>
+<div id="mBg"></div>
+<nav id="side" aria-label="主選單"><div id="tabs"></div></nav>
 <div id="app"></div>
 <script>
 /* SheetJS xlsx 0.18.5 mini build — Apache License 2.0 — https://sheetjs.com — 用於匯出 Excel */
@@ -385,6 +398,8 @@ const tzOff=tz=>{const n=Math.floor(Date.now()/1e3)*1e3,p=tzP(n,tz),m=Math.round
 const dayNow=(tz=sysTz())=>{const p=tzP(Date.now(),tz);return Date.UTC(p.year,p.month-1,p.day)/864e5};
 let TODAY=dayNow(TZ0),START=TODAY,HORIZON=TODAY+180;
 const refreshToday=()=>{TODAY=P.today?D(P.today):dayNow();START=TODAY;HORIZON=TODAY+180};
+/* 客戶範圍：true＝不使用產線產出、OQC、儲位分配與產線維護（只隱藏，程式與資料都保留），備齊日由發貨單人工填寫；改成 false 即恢復完整功能 */
+const LITE=true,LITE_TAB=['prod','zone','pl'],LITE_FL=['sched','prod','oqc','pack','seal','label','stage'],LITE_GV=['prod','oqc','post'],LITE_SHEET=['OQC 檢驗紀錄','產線產出','儲區明細','儲區總覽','已出貨紀錄','產線'];
 let P={proc:2,lead:2},cap={},lcap={},tab='cal',view={y:2026,m:10},sel=D('2026-11-02');
 let flt={line:'',part:'',cust:''},ALLOC={};
 let editId=null,lb=null,zEdit=null,zd={pr:'',ord:'',n:''},shipped=[],voided=[];
@@ -400,10 +415,10 @@ const hasPart=(o,p)=>(o.lines&&o.lines.length?o.lines.map(l=>l.part):[o.part]).s
 const hasLine=(o,c)=>(o.lines&&o.lines.length?o.lines.map(l=>l.line):[o.line]).some(x=>x===c);
 const match=o=>(!flt.line||hasLine(o,flt.line))&&(!flt.part||hasPart(o,flt.part))&&(!flt.cust||o.cust===flt.cust);
 let orders=[
-{id:'SH-2611001',cust:'甲客戶',item:'產品 X',qty:48,ship:'2026-11-06',line:'L1',part:'PX-100',mode:'海運',note:'出貨前需附驗貨報告',so:'SO-88123',soAt:'2026-10-23',dest:'D1',vid:'V1',inv:'I1',cutoff:'2026-11-04'},
-{id:'SH-2611002',cust:'乙客戶',item:'產品 Y',qty:24,ship:'2026-11-10',line:'L2',part:'PY-200',mode:'陸運',note:'客戶限上午進貨',inv:'I2'},
-{id:'SH-2611003',cust:'丙客戶',item:'產品 Z',qty:12,ship:'2026-11-13',line:'L1',part:'PZ-300',mode:'海運',note:''},
-{id:'SH-2611004',cust:'甲客戶',item:'產品 X',qty:72,ship:'2026-11-20',line:'L3',part:'PX-100',mode:'海運',note:'分 3 個 40 尺櫃出貨'}];
+{id:'SH-2611001',cust:'甲客戶',item:'產品 X',qty:48,ship:'2026-11-06',rdy:'2026-11-02',line:'L1',part:'PX-100',mode:'海運',note:'出貨前需附驗貨報告',so:'SO-88123',soAt:'2026-10-23',dest:'D1',vid:'V1',inv:'I1',cutoff:'2026-11-04'},
+{id:'SH-2611002',cust:'乙客戶',item:'產品 Y',qty:24,ship:'2026-11-10',rdy:'2026-11-06',line:'L2',part:'PY-200',mode:'陸運',note:'客戶限上午進貨',inv:'I2'},
+{id:'SH-2611003',cust:'丙客戶',item:'產品 Z',qty:12,ship:'2026-11-13',rdy:'2026-11-09',line:'L1',part:'PZ-300',mode:'海運',note:''},
+{id:'SH-2611004',cust:'甲客戶',item:'產品 X',qty:72,ship:'2026-11-20',rdy:'2026-11-18',line:'L3',part:'PX-100',mode:'海運',note:'分 3 個 40 尺櫃出貨'}];
 function containers(q){const a=Math.floor(q/24),r=q-a*24;let t=[];if(a)t.push(a+' × 40尺');if(r>12)t.push('1 × 40尺');else if(r>0)t.push('1 × 20尺');return t.join(' + ')}
 /* ===== 出貨類型：運輸方式 × 出貨方式 ===== */
 const MODES=['海運','空運','陸運','快遞'];
@@ -430,7 +445,7 @@ const qTxt=(m,sep)=>UNITS.filter(u=>m&&m[u]).map(u=>Number(m[u]).toLocaleString(
 const qAdd=(m,u,n)=>{m[u]=(m[u]||0)+(+n||0);return m};
 const capN=(id,n)=>qUid(id)==='板'?n:0;
 /* 更改出貨方式會改變數量單位時：已有紀錄就擋下，並列出要先清掉的紀錄（依清除順序） */
-const uRecs=o=>{const u=qU(o),cd=ctDone(o).length,sh=shipped.filter(x=>x.ord===o.id).reduce((a,x)=>a+x.n,0),zn=sumIt(x=>x.ord===o.id),oq=oqcOf(o.id).length,pe=prodLog.filter(e=>e.ord===o.id).length;
+const uRecs=o=>{if(LITE){const n=ctDone(o).length;return n?[`已完成的${T(o).unit} ${n} 筆（在「${T(o).ed}」視窗按「取消完成」）`]:[]}const u=qU(o),cd=ctDone(o).length,sh=shipped.filter(x=>x.ord===o.id).reduce((a,x)=>a+x.n,0),zn=sumIt(x=>x.ord===o.id),oq=oqcOf(o.id).length,pe=prodLog.filter(e=>e.ord===o.id).length;
 return [cd&&`已完成的${T(o).unit} ${cd} 筆（在「${T(o).ed}」視窗按「取消完成」）`,sh&&`已出貨 ${sh} ${u}（在「本單儲區操作」按「取消出貨」，再移除）`,zn&&`儲區 ${zn} ${u}（在「儲位分配」移除明細）`,oq&&`OQC 檢驗紀錄 ${oq} 筆（在「記錄檢驗結果」視窗刪除）`,pe&&`產線產出 ${pe} 筆（在「產線產出」頁刪除）`].filter(Boolean)};
 const uChg=(o,nk)=>{const nu=TP[nk].qu||'板',ou=qU(o);if(nu===ou)return'';const r=uRecs(o);return r.length?`改成${TP[nk].nm}後，數量單位會從「${ou}」變成「${nu}」，原本的數字不會換算。\n此單已有下列紀錄，請先清掉才能改：\n・${r.join('\n・')}`:''};
 const isCtr=o=>!!T(o).ctr;
@@ -538,7 +553,7 @@ const pk=c.pick?D(c.pick):null,gi=c.gin?D(c.gin):null,ld=c.load?D(c.load):null;
 if(c.lock||(gi!=null&&gi<=TODAY)){const d=ld!=null?ld:gi;if(d!=null)add(d);sk(c.lock?'已鎖定，不移動':'已交重櫃，不移動');return}
 const b0=blk(o);if(b0.length){sk('缺'+b0.join('、')+'，還不能領櫃');return}
 if(!o.cutoff){sk('缺截關日');return}if(!hv(c.freeOut)||!hv(c.freeIn)){sk('缺場內或場外免費期');return}
-const p=PL[o.id];if(!p||!p.ok||p.ready==null){sk('生產尚未排定，無法得知備齊日');return}
+const p=PL[o.id];if(!p||!p.ok||p.ready==null){sk(LITE?'未填備齊日':'生產尚未排定，無法得知備齊日');return}
 const cut=D(o.cutoff),Kf=pk!=null&&pk<=TODAY?pk:null,E=Math.max(TODAY,o.soAt?D(o.soAt):TODAY,bnd()&&o.relDate?D(o.relDate):TODAY),R=Math.max(TODAY,p.ready);
 if(cut<TODAY){sk('已過截關日');return}
 jobs.push({o,c,i,key,cut,fo:Math.max(0,Math.floor(+c.freeOut)||0),fi:Math.max(0,Math.floor(+c.freeIn)||0),E,R,Kf,cur:ld})}));
@@ -644,7 +659,20 @@ const capL=(c,n,u)=>{const m=lcap[lcK(c,u)];if(m&&m[n]!==undefined)return +m[n]|
 let SCH={days:{}},PLAN_LAST=[];
 let PLAN_ON=false,PLAN_MEMO=null;
 function plan(){if(PLAN_ON&&PLAN_MEMO)return PLAN_MEMO;const r=planRaw();if(PLAN_ON)PLAN_MEMO=r;return r}
-function planRaw(){
+/* 備齊日取自發貨單填寫的「預計備齊日」；未填時不判斷緩衝與建議區間。建議取 SO／航班從今天起算，已取得的從取得日起算 */
+const isYmd=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'');
+function planLite(){SCH={days:{}};ALLOC={};
+const out=[...orders].sort((a,b)=>D(a.ship)-D(b.ship)).map(o=>{const ship=D(o.ship),ok=isYmd(o.rdy),ready=ok?D(o.rdy):null,r={...o,shipN:ship,ok,start:null,fin:null,ready,items:[],short:0,alloc:ALLOC};
+if(!ok){r.state='none';return r}
+const got=bk(o)?(T(o).bkf==='so'?o.soAt:o.flightAt):'';let to=Math.min(ready,ship-P.lead);
+if(['fcl','lcl'].includes(tpOf(o))){const w=soCut(o,ready,ship);r.soCase=w.c;r.soNo=w.no;to=w.to}
+r.soFrom=isYmd(got)?D(got):Math.min(TODAY,to);r.soTo=Math.max(r.soFrom,to);r.cFrom=ready-P.lead;r.cTo=Math.max(r.cFrom,ship-P.lead);r.buf=ship-ready;r.state=r.buf<0?'late':r.buf<3?'tight':'ok';return r});
+PLAN_LAST=out;return out}
+/* 海運整櫃、併櫃：取 SO 由「備齊日、出貨日、截關日」決定；最晚日＝出貨日、截關日各扣叫櫃前置天數取較早，不受備齊日限制 */
+function soCut(o,ready,ship){const cu=isYmd(o.cutoff)?D(o.cutoff):null;let to=ship-P.lead,c='ok';
+if(cu===null)c='nocut';else if(cu<ship){c='conflict';to=Math.min(to,cu-P.lead)}else if(ready>cu)c='miss';else if(ready>ship){c='cut';to=cu-P.lead}else to=Math.min(to,cu-P.lead);
+return{c,to,no:cu!==null&&ready>cu}}
+function planRaw(){if(LITE)return planLite();
 const pr=(+P.proc||0)+(+P.oqcD||0),A={},AL={},PU={};SCH={days:{}};ALLOC={};
 prodLog.forEach(e=>{const d=D(e.date),q=+e.qty||0,k=e.ord+'|'+String(e.part||'').trim().toLowerCase();A[k]=A[k]||{};A[k][d]=(A[k][d]||0)+q;const lk=e.line+'|'+qUid(e.ord)+'|'+d;AL[lk]=(AL[lk]||0)+q});
 const sorted=[...orders].sort((a,b)=>D(a.ship)-D(b.ship));
@@ -673,27 +701,27 @@ const sts=items.map(it=>it.first).filter(x=>x!==null),fns=items.map(it=>it.fin).
 const st=sts.length?Math.min(...sts):null,fin=fns.length?Math.max(...fns):null,ok=ok0&&fin!==null,AC=ok?actOf(o,fin):null,ready=ok?AC.ready:null;
 const r={...o,shipN:ship,ok,start:st,fin,ready,items,short:items.reduce((s,it)=>s+it.short,0)};if(AC){r.oqcOver=AC.over;r.oqcWarn=AC.warn;r.arrD=AC.arrD}
 if(ok){r.soFrom=st;r.soTo=Math.max(st,Math.min(ready,ship-P.lead));
-/* 海運整櫃、併櫃：取 SO 由「備齊日、出貨日、截關日」決定；最晚日＝出貨日、截關日各扣叫櫃前置天數取較早，不受備齊日限制 */
-{const k=tpOf(o);if(k==='fcl'||k==='lcl'){const cu=/^\d{4}-\d{2}-\d{2}$/.test(o.cutoff||'')?D(o.cutoff):null;let to=ship-P.lead,c='ok';
-if(cu===null)c='nocut';else if(cu<ship){c='conflict';to=Math.min(to,cu-P.lead)}else if(ready>cu)c='miss';else if(ready>ship){c='cut';to=cu-P.lead}else to=Math.min(to,cu-P.lead);
-r.soCase=c;r.soNo=cu!==null&&ready>cu;r.soTo=Math.max(st,to)}}r.cFrom=ready-P.lead;r.oqcEnd=AC.oqcEnd;r.cTo=Math.max(r.cFrom,ship-P.lead);const buf=ship-ready;r.buf=buf;r.state=buf<0?'late':buf<3?'tight':'ok'}else{r.state='late'}
+{const k=tpOf(o);if(k==='fcl'||k==='lcl'){const w=soCut(o,ready,ship);r.soCase=w.c;r.soNo=w.no;r.soTo=Math.max(st,w.to)}}r.cFrom=ready-P.lead;r.oqcEnd=AC.oqcEnd;r.cTo=Math.max(r.cFrom,ship-P.lead);const buf=ship-ready;r.buf=buf;r.state=buf<0?'late':buf<3?'tight':'ok'}else{r.state='late'}
 return r});
 Object.keys(SCH.days).forEach(d=>{ALLOC[d]=SCH.days[d].map(x=>({id:x.ord,n:x.p}))});
 PLAN_LAST=out;return out.map(x=>(x.alloc=ALLOC,x))}
-const schedMsg=o=>{const a=(o.items||[]).filter(it=>it.short>0).map(it=>it.noLine?`${it.part}：未指定或已停用的產線`:it.noCap?`${it.part}：產線 ${it.line} 沒有設定「${qU(o)}」的日產出`:`${it.part}：排程不足 ${it.short} ${qU(o)}`);return a.length?a.join('；'):'排程尚未完成'};
-const stTxt={ok:'正常',tight:'緊',late:'來不及'};
+const schedMsg=o=>{if(LITE)return'未填備齊日';const a=(o.items||[]).filter(it=>it.short>0).map(it=>it.noLine?`${it.part}：未指定或已停用的產線`:it.noCap?`${it.part}：產線 ${it.line} 沒有設定「${qU(o)}」的日產出`:`${it.part}：排程不足 ${it.short} ${qU(o)}`);return a.length?a.join('；'):'排程尚未完成'};
+const stTxt={ok:'正常',tight:'緊',late:'來不及',none:'未填備齊日'};
 const soRng=o=>o.soNo?'趕不上截關，不建議取這班的 SO':rng(o.soFrom,o.soTo);
 const soLate=o=>!o.soNo&&TODAY>o.soTo;
-const soMsg=o=>{if(!o||!o.ok||!o.soCase)return'';const r=S(o.ready).slice(5),cu=(o.cutoff||'').slice(5),sh=(o.ship||'').slice(5);return o.soCase==='miss'?`備齊日 ${r} 晚於截關日 ${cu}，趕不上這班船，請改訂下一航次`:o.soCase==='cut'?`出貨日 ${sh} 來不及（備齊日 ${r}），仍趕得上截關日 ${cu}，取 SO 最晚日改依截關日計算`:o.soCase==='conflict'?`出貨日 ${sh} 晚於截關日 ${cu}，請確認${o.soNo?`；依目前排程備齊日 ${r}，趕不上這班船，請改訂下一航次或提早出貨日`:''}`:o.soCase==='nocut'?'截關日未填，取 SO 最晚日只依出貨日計算':''};
+const soMsg=o=>{if(!o||!o.ok||!o.soCase)return'';const r=S(o.ready).slice(5),cu=(o.cutoff||'').slice(5),sh=(o.ship||'').slice(5);return o.soCase==='miss'?`備齊日 ${r} 晚於截關日 ${cu}，趕不上這班船，請改訂下一航次`:o.soCase==='cut'?`出貨日 ${sh} 來不及（備齊日 ${r}），仍趕得上截關日 ${cu}，取 SO 最晚日改依截關日計算`:o.soCase==='conflict'?`出貨日 ${sh} 晚於截關日 ${cu}，請確認${o.soNo?`；依${LITE?'':'目前排程'}備齊日 ${r}，趕不上這班船，請改訂下一航次或提早出貨日`:''}`:o.soCase==='nocut'?'截關日未填，取 SO 最晚日只依出貨日計算':''};
 const rng=(a,b)=>a==null?'—':(a===b?S(a).slice(5):S(a).slice(5)+' ~ '+S(b).slice(5));
+const MENU_ALL=[['總覽',[['cal','行事曆'],['rp','統計報表'],['qx','查詢匯出']]],['作業',[['ord','發貨單'],['prod','產線產出'],['zone','儲位分配'],['cu','關務'],['ct','貨櫃安排']]],['主檔',[['cus','客戶維護'],['pl','產線維護'],['car','物流業者維護']]],['系統',[['set','設定'],['adm','後台']]]];
+const MENU=LITE?MENU_ALL.map(([g,m])=>[g,m.filter(x=>!LITE_TAB.includes(x[0]))]):MENU_ALL;
 function render(){PLAN_ON=true;PLAN_MEMO=null;try{renderRaw()}finally{PLAN_ON=false;PLAN_MEMO=null}remProd()}
 function renderRaw(){
 refreshToday();
-if(tab==='gantt'||tab==='fl')tab='cal';
+if(tab==='gantt'||tab==='fl'||(LITE&&LITE_TAB.includes(tab)))tab='cal';
 for(const k in flt)if(flt[k]&&!uq(k).includes(flt[k]))flt[k]='';
 save();
 const pl=plan().filter(match);
-document.getElementById('tabs').innerHTML=[['cal','行事曆'],['rp','統計報表'],['qx','查詢匯出'],['ord','發貨單'],['prod','產線產出'],['pl','產線維護'],['zone','儲位分配'],['cu','關務'],['ct','貨櫃安排'],['cus','客戶維護'],['car','物流業者維護'],['set','設定'],['adm','後台']].map(([k,t])=>`<button class="${tab===k?'on':''}" data-t="${k}">${t}</button>`).join('');
+document.getElementById('tabs').innerHTML=MENU.map(([g,m])=>`<h2>${g}</h2>`+m.map(([k,t])=>`<button class="${tab===k?'on':''}"${tab===k?' aria-current="page"':''} data-t="${k}">${t}</button>`).join('')).join('');
+document.getElementById('mNow').textContent=MENU.flatMap(g=>g[1]).find(m=>m[0]===tab)[1];
 const KS={};document.querySelectorAll('[data-ks]').forEach(e=>{KS[e.dataset.ks]=[e.scrollTop,e.scrollLeft]});const m0=document.querySelector('.md'),st=m0?m0.scrollTop:0,ws=(typeof window!=='undefined'&&_lt===tab)?window.scrollY:-1;
 let h='';
 const nav=`<div class="nav"><button data-m="-1">‹ 上月</button><b>${view.y} 年 ${view.m} 月</b><button data-m="1">下月 ›</button></div>`;
@@ -845,7 +873,7 @@ const opts=orders.map(x=>`<option value="${esc(x.id)}" ${x.id===d.id?'selected':
 const inp=(f,label,type,w)=>`<label${w?' class="w"':''}>${label}<input data-kw="${f}" type="${type||'text'}" ${type==='number'?'min="0" step="any"':''} value="${esc(d[f]||'')}">${o&&NOK[f]?noWarn(o,f,d[f],tpKey(d.mode,d.pack)):''}</label>`;
 const md=MODES.includes(d.mode)?d.mode:'海運',k=tpKey(md,d.pack),tpx=TP[k],ck=CKIND[md],cands=carriers.filter(c=>c.kind===ck&&(!c.off||c.id===d.carrier));
 const sel=(f,label,opts)=>`<label>${label}<select data-kws="${f}">${opts}</select></label>`;
-const typeCard=`<div class="card"><b>運輸方式與業者</b><div class="fm" style="margin-top:6px">${sel('mode','運輸方式',MODES.map(m=>`<option ${m===md?'selected':''}>${m}</option>`).join(''))}${sel('pack','出貨方式',PACKS[md].map(x=>`<option ${x===(PACKS[md].includes(d.pack)?d.pack:PACKS[md][0])?'selected':''}>${x}</option>`).join(''))}<label class="w">${CKN[ck]}<select data-kws="carrier"><option value="">（未指定）</option>${cands.map(c=>`<option value="${esc(c.id)}" ${c.id===d.carrier?'selected':''}>${esc(c.name)}${c.off?'（停用）':''}</option>`).join('')}</select></label>${cands.length?'':`<div class="lgl w">尚無${CKN[ck]}，請先到「物流業者維護」頁新增</div>`}</div><div class="lgl" style="margin-top:4px">出貨類型：${tpx.nm}。流程：${tpx.wh.filter(Boolean).join(' → ')}；${tpx.doc.filter(Boolean).join(' → ')}；${tpx.ship.join(' → ')}</div></div>`;
+const typeCard=`<div class="card"><b>運輸方式與業者</b><div class="fm" style="margin-top:6px">${sel('mode','運輸方式',MODES.map(m=>`<option ${m===md?'selected':''}>${m}</option>`).join(''))}${sel('pack','出貨方式',PACKS[md].map(x=>`<option ${x===(PACKS[md].includes(d.pack)?d.pack:PACKS[md][0])?'selected':''}>${x}</option>`).join(''))}<label class="w">${CKN[ck]}<select data-kws="carrier"><option value="">（未指定）</option>${cands.map(c=>`<option value="${esc(c.id)}" ${c.id===d.carrier?'selected':''}>${esc(c.name)}${c.off?'（停用）':''}</option>`).join('')}</select></label>${cands.length?'':`<div class="lgl w">尚無${CKN[ck]}，請先到「物流業者維護」頁新增</div>`}</div><div class="lgl" style="margin-top:4px">出貨類型：${tpx.nm}。流程：${LITE?'':tpx.wh.filter(Boolean).join(' → ')+'；'}${tpx.doc.filter(Boolean).join(' → ')}；${tpx.ship.join(' → ')}</div></div>`;
 const docCards=(k==='fcl'?`<div class="card"><b>訂艙、SO、截關日與開航日</b><div class="fm" style="margin-top:6px">${inp('bookNo','訂艙編號（選填）')}${inp('so','SO 號碼')}${inp('cutoff','截關日','date')}${inp('etd','開航日','date')}</div>${d.etd&&d.cutoff&&d.etd<d.cutoff?'<div class="lgl" style="color:var(--call)">開航日早於截關日，請確認</div>':''}</div><div class="card"><b>海關船隻掛號${bnd()?'（保稅區必填）':''}</b><div class="fm" style="margin-top:6px">${inp('vessel','船名')}${inp('voyage','航次')}<label class="w">地區掛號<select data-kws="regCode">${regOpts(d.regCode)}</select>${regNote(d.regCode)}</label></div></div>${bnd()?`<div class="card"><b>報關（保稅區）</b><div class="fm" style="margin-top:6px">${inp('decNo','報單號碼')}${inp('relDate','放行日','date')}</div><div class="lgl hlp">保稅區須報關完成（報單號碼＋放行日）才能領櫃；非保稅區不需要。可到設定頁「關務設定」切換</div></div>`:''}`:k==='lcl'?`<div class="card"><b>訂艙、SO、截關日與開航日</b><div class="fm" style="margin-top:6px">${inp('bookNo','訂艙編號（選填）')}${inp('so','SO 號碼（併櫃可多張單共用）')}${inp('cutoff','截關日','date')}${inp('etd','開航日','date')}</div>${d.etd&&d.cutoff&&d.etd<d.cutoff?'<div class="lgl" style="color:var(--call)">開航日早於截關日，請確認</div>':''}</div><div class="card"><b>船名航次與進倉</b><div class="fm" style="margin-top:6px">${inp('vessel','船名')}${inp('voyage','航次')}${inp('cfsNo','進倉編號（S/O 或 CFS 入倉單）','text',1)}</div></div>`:(k==='airp'||k==='airb')?`<div class="card"><b>訂艙與航班</b><div class="fm" style="margin-top:6px">${inp('bookNo','訂艙編號（選填）')}${inp('flight','航班')}${inp('fltDate','起飛日','date')}</div></div><div class="card"><b>主／分提單</b><div class="fm" style="margin-top:6px">${inp('mawb','主提單 MAWB')}${inp('hawb','分提單 HAWB')}</div><div class="lgl">至少填一個，交付完成前必填</div></div>`:k==='exp'?`<div class="card"><b>快遞提單</b><div class="fm" style="margin-top:6px">${inp('awb','快遞提單 AWB','text',1)}</div><div class="lgl">快遞收件完成前必填</div></div>`:`<div class="card"><b>出貨單與簽收</b><div class="fm" style="margin-top:6px">${inp('dnNo','出貨單號','text',1)}</div><div class="lgl hlp">簽收單可在下方附件上傳（分類選「簽收單」），簽收完成在「${tpx.ed}」視窗登記</div></div>`);
 const body=o?`<div class="card"><div class="r" style="color:var(--mut);font-size:13px">${esc(o.cust)}｜${o.qty} ${qU(o)}｜出貨日 ${o.ship}</div><div style="margin-top:6px" id="kMiss">${missHtml(d)}</div></div>
 ${typeCard}${docCards}
@@ -861,7 +889,7 @@ return `<div class="card" style="display:flex;justify-content:space-between;alig
 
 const dtags=o=>{let h=isDone(o)?`<span class="tg" style="background:#2f9e5b">已出貨 ${esc(doneDate(o).slice(5))}</span>`:'';if(o.shipN===sel&&!isDone(o))h+='<span class="tg t-ship">出貨</span>';if(o.ok&&!o.soNo&&T(o).book&&sel>=o.soFrom&&sel<=o.soTo)h+=`<span class="tg t-so">${T(o).book==='SO'?'取 SO':'取得航班'}${bk(o)?' ✓':(soLate(o)?' 逾期':'')}</span>`;if(inCall(o,sel))h+=`<span class="tg t-call">${esc(T(o).ship[0])}${!callPend(o)?' ✓':callProg(o)+(blk(o).length?' 受阻':'')}</span>`;h+=ftTags(o);return h};
 function dayCard(o){const asg=sumIt(x=>x.ord===o.id)+shipped.filter(x=>x.ord===o.id).reduce((a,x)=>a+x.n,0),rem=o.qty-asg;
-return `<div class="oc"><div class="h"><span data-go="${esc(o.id)}">${esc(o.id)}</span><span class="r">${o.qty} ${qU(o)}${ctrTxt(o)}</span></div><div>${dtags(o)}</div><div class="r">${esc(o.cust)}｜料號 ${esc(partsTxt(o))}｜產線 ${esc(linesTxt(o))}｜${esc(T(o).nm)}｜業者 ${esc(carrierTxt(o))}${o.note?'｜備註：'+esc(o.note):''}</div><div class="r">儲區：${zinfo(o.id)}${asg>0&&rem>0?'｜未入儲區 '+rem+' '+qU(o):''}${rem<0?'｜<b style="color:var(--ship)">超配 '+(-rem)+' '+qU(o)+'</b>':''}</div><div class="r">${T(o).book?T(o).book+'：<b>'+(bk(o)?esc(bk(o)):'未取得')+'</b>｜':''}${T(o).unit}：${o.ctrs.length} ${isCtr(o)?'個':'筆'}（完成 ${ctDone(o).length} / 預計 ${nctOf(o)}）${isDone(o)?'｜實際出貨 '+shipQty(o)+' '+qU(o)+'':''}</div>${cusLine(o)}<div style="text-align:right;margin-top:4px"><button class="btn" data-creq="${esc(o.id)}">客戶要求</button> <button class="btn" data-ed="${esc(o.id)}">${esc(T(o).ed)}</button></div></div>`}
+return `<div class="oc"><div class="h"><span data-go="${esc(o.id)}">${esc(o.id)}</span><span class="r">${o.qty} ${qU(o)}${ctrTxt(o)}</span></div><div>${dtags(o)}</div><div class="r">${esc(o.cust)}｜料號 ${esc(partsTxt(o))}${LITE?'':'｜產線 '+esc(linesTxt(o))}｜${esc(T(o).nm)}｜業者 ${esc(carrierTxt(o))}${o.note?'｜備註：'+esc(o.note):''}</div>${LITE?`<div class="r">備齊日：${o.ok?S(o.ready)+'｜緩衝 '+o.buf+' 天':'未填'}</div>`:`<div class="r">儲區：${zinfo(o.id)}${asg>0&&rem>0?'｜未入儲區 '+rem+' '+qU(o):''}${rem<0?'｜<b style="color:var(--ship)">超配 '+(-rem)+' '+qU(o)+'</b>':''}</div>`}<div class="r">${T(o).book?T(o).book+'：<b>'+(bk(o)?esc(bk(o)):'未取得')+'</b>｜':''}${T(o).unit}：${o.ctrs.length} ${isCtr(o)?'個':'筆'}（完成 ${ctDone(o).length} / 預計 ${nctOf(o)}）${isDone(o)?'｜實際出貨 '+shipQty(o)+' '+qU(o)+'':''}</div>${cusLine(o)}<div style="text-align:right;margin-top:4px"><button class="btn" data-creq="${esc(o.id)}">客戶要求</button> <button class="btn" data-ed="${esc(o.id)}">${esc(T(o).ed)}</button></div></div>`}
 const sumRow=(o,dn)=>`<div class="oc" data-dx="${esc(o.id)}" style="cursor:pointer;padding:8px;${dn?'opacity:.7':''}"><div class="h"><span>${esc(o.id)} <span class="r">${esc(o.cust)}</span></span><span>${dOpen[o.id]?'▴':'▾'}</span></div><div>${dtags(o)}</div></div>${dOpen[o.id]?dayCard(o):''}`;
 function dayPanel(f,s,c){
 const mp=new Map();[...f,...s,...c].forEach(o=>mp.set(o.id,o));
@@ -887,7 +915,7 @@ function relZone(oid,n){let r=n;for(const z of [...zones].reverse()){for(const x
 function doneArea(o,c,i){
 if(c.done)return `<div class="r" style="margin-top:6px">${isCtr(o)?'已裝櫃':'已完成'}：${esc(c.doneAt)}｜${c.n} ${qU(o)}${c.dnote?'｜'+esc(c.dnote):''}</div><div style="text-align:right;margin-top:4px"><button class="btn" data-cdundo="${i}">取消完成</button></div>`;
 if(blkDone(o).length)return `<div class="lgl" style="margin-top:6px;color:var(--ship)">缺${blkDone(o).join('、')}，不得標示${T(o).ship[1]}。請到「關務」頁補齊。</div>`;
-if(cDone&&cDone.oid===o.id&&cDone.i===i){const ct=isCtr(o),cap=ct?(/40/.test(c.type)?24:12):Infinity,left=o.qty-shipQty(o),inz=sumIt(x=>x.ord===o.id);
+if(cDone&&cDone.oid===o.id&&cDone.i===i){const ct=isCtr(o),cap=ct?(/40/.test(c.type)?24:12):Infinity,left=o.qty-shipQty(o),inz=LITE?0:sumIt(x=>x.ord===o.id);
 return `<div class="card" style="margin-top:8px"><b style="font-size:13px">${esc(T(o).ship[1])}</b><div class="fm" style="margin-top:6px"><label>${ct?'實際裝櫃日':'實際完成日'}<input id="cdDate" type="date" value="${todayS()}"></label><label>${ct?'實際裝櫃板數':'實際數量（'+qU(o)+'）'}<input id="cdN" type="number" min="1" value="${Math.max(1,Math.min(cap,left>0?left:(ct?cap:1)))}"></label><label class="w">備註（短裝、超裝等差異原因）<input id="cdNote"></label></div>${inz>0?`<label style="display:block;margin-top:6px;font-size:13px"><input type="checkbox" id="cdRel" checked> 同步從儲區釋放數量（目前此單在儲區 ${inz} ${qU(o)}）</label>`:''}<div style="display:flex;gap:6px;margin-top:8px"><button class="btn p" data-cdok="${i}" style="flex:1">確認完成</button><button class="btn" data-cdno>取消</button></div></div>`}
 const nn=isCtr(o)&&!c.no;return `<div style="text-align:right;margin-top:6px"><span class="lgl" id="cdh${i}" style="margin-right:8px">${nn?'請先填寫櫃號':''}</span><button class="btn p" data-cdgo="${i}" ${nn?'disabled':''}>${esc(T(o).ship[1])}</button></div>`}
 const ofRow=()=>`<div class="card" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="font-size:13px;color:var(--mut)">狀態</span>${[['open','進行中'],['done','已出貨'],['all','全部'],['void',`已作廢（${voided.length}）`]].map(([k,t])=>`<button class="btn ${oFilt===k?'p':''}" data-of="${k}">${t}</button>`).join('')}</div>`;
@@ -904,7 +932,7 @@ const q=o.qty,asg=oqcN+tmpN+pkN+sealN+stgN+shN,notIn=Math.max(0,q-asg),passO=pkN
 const S3=(d,g)=>d?'done':g?'doing':'todo',cl=a=>a.filter(Boolean),ob=oqcN+tmpN;
 const stN=zones.filter(z=>z.kind==='stage').map(z=>[z.name,(z.items||[]).filter(x=>x.ord===o.id).reduce((a,x)=>a+x.n,0)]).filter(a=>a[1]>0).map(a=>esc(a[0])+' '+a[1]+' '+qu);
 const r={};
-r.create=['done',q+' '+qu+'，出貨日 '+o.ship.slice(5),[]];
+r.create=['done',q+' '+qu+'，出貨日 '+o.ship.slice(5)+(LITE?(ok?`，備齊日 ${S(p.ready).slice(5)}，緩衝 ${p.buf} 天（${stTxt[p.state]}）`:'，未填備齊日'):''),[]];
 r.sched=(fin||ok)?['done',ok?`備齊日 ${S(p.ready).slice(5)}，緩衝 ${p.buf} 天（${stTxt[p.state]}）`:'發貨已結束',[]]:['todo','排程產量不足',((p&&p.items)?p.items.filter(it=>it.short>0).map(it=>it.noLine?`${esc(it.part)}：尚未指定產線，或該產線已停用`:it.noCap?`${esc(it.part)}：產線 ${esc(it.line)} 沒有設定「${qu}」的日產出，請到「產線維護」設定`:`${esc(it.part)}：排程不足 ${it.short} ${qu}（產線 ${esc(it.line)}）`):[]).concat(['請調整產線日產出、出貨日或後段處理天數'])];
 {const lz=o.lines||[],pr=lz.map(l=>({l,n:prodOf(o.id,l.part)})),pt=pr.reduce((a,x)=>a+x.n,0),d=fin||(lz.length>0&&pr.every(x=>x.n>=x.l.qty));r.prod=[S3(d,pt>0),`已產出 ${pt} / ${q} ${qu}`,d?[]:pr.filter(x=>x.n<x.l.qty).map(x=>`${esc(x.l.part)}：${x.n} / ${x.l.qty} ${qu}${x.l.line?'（'+esc(x.l.line)+'）':''}`)]}
 {const qp=oqcPass(o.id),qf=oqcFail(o.id),qn=oqcOf(o.id).length,dq=fin||qp>=q;r.oqc=[S3(dq,qn>0||ob>0),`合格 ${qp} / ${q} ${qu}${qf?`，不合格 ${qf} ${qu}`:''}${qn?`（${qn} 次檢驗）`:''}`,dq?[]:cl([p&&p.oqcOver&&`OQC 已逾預設天數 ${p.oqcOver} 天（預設 ${P.oqcD} 天）${qf?`，不合格 ${qf} ${qu}待重驗`:''}`,p&&p.oqcWarn,qp<q&&`尚待檢驗合格 ${q-qp} ${qu}`,qf>0&&`不合格 ${qf} ${qu}（已記錄）`,oqcN>0&&`OQC 區還有 ${oqcN} ${qu}`,tmpN>0&&`臨時儲區還有 ${tmpN} ${qu}（需先移回 OQC）`,notIn>0&&`尚未進倉 ${notIn} ${qu}`])];
@@ -921,7 +949,7 @@ if(k==='fcl'){const v=!!(o.vessel&&o.vessel.trim()),y=!!(o.voyage&&o.voyage.trim
 else if(k==='lcl'){const v=hv(o.vessel),y=hv(o.voyage),c=hv(o.cfsNo);r.cust=(v&&y&&c)?['done',esc(o.vessel)+' / '+esc(o.voyage)+'，進倉編號 '+esc(o.cfsNo)+(o.cutoff?'，截關日 '+esc(o.cutoff.slice(5)):'')+(o.etd?'，開航日 '+esc(o.etd.slice(5)):''),[]]:[S3(false,v||y||c),'船名航次或進倉編號尚未填齊',cl([!v&&'船名未填',!y&&'航次未填',!c&&'進倉編號未填',!o.cutoff&&'截關日未填'])]}
 else if(k==='airp'||k==='airb'){const m=hv(o.mawb),hb=hv(o.hawb);r.cust=(m||hb)?['done',`MAWB ${m?esc(o.mawb):'—'}／HAWB ${hb?esc(o.hawb):'—'}`,[]]:['todo','主／分提單未填',['MAWB、HAWB 至少填一個（交付完成前必填）']]}
 else r.cust=['done','此類型不需要',[]]; r.docs=needDoc(o)?(hv(o.invNo)?['done','Invoice '+esc(o.invNo),[]]:['todo','Invoice 未填',['文件製作不影響流程進行，可隨時補填']]):['done','此類型不需要',[]];
-{const soBad=k==='fcl'&&nc>0&&!fin&&(!hv(o.so)||(o.ctrs||[]).some(c=>c.so&&c.so!==o.so)),d=nc>=nct&&!soBad;r.call=[S3(d,nc>0),`已登記 ${nc} / 預計 ${nct} ${cw}${soBad?(hv(o.so)?'，但有貨櫃屬於其他 SO':'，但缺 SO'):''}`,d?[]:cl([soBad&&(hv(o.so)?'貨櫃所屬 SO 與發貨單不一致，請到貨櫃視窗確認':'貨櫃跟著 SO 走，請補上 SO'),'關務：'+(b.length?'缺'+b.join('、')+'，不得'+tp.ship[0]:'已齊備'),`倉內：${tp.wh[4]} ${arr} / ${q} ${qu}（僅供參考）`,ok&&`建議${tp.ship[0]}區間 ${callTxt(p)}`,`尚缺 ${nct-nc} ${cw}未登記`])]}
+{const soBad=k==='fcl'&&nc>0&&!fin&&(!hv(o.so)||(o.ctrs||[]).some(c=>c.so&&c.so!==o.so)),d=nc>=nct&&!soBad;r.call=[S3(d,nc>0),`已登記 ${nc} / 預計 ${nct} ${cw}${soBad?(hv(o.so)?'，但有貨櫃屬於其他 SO':'，但缺 SO'):''}`,d?[]:cl([soBad&&(hv(o.so)?'貨櫃所屬 SO 與發貨單不一致，請到貨櫃視窗確認':'貨櫃跟著 SO 走，請補上 SO'),'關務：'+(b.length?'缺'+b.join('、')+'，不得'+tp.ship[0]:'已齊備'),!LITE&&`倉內：${tp.wh[4]} ${arr} / ${q} ${qu}（僅供參考）`,ok&&`建議${tp.ship[0]}區間 ${callTxt(p)}`,`尚缺 ${nct-nc} ${cw}未登記`])]}
 {const d=fin,bd=blkDone(o);r.load=[S3(d,cd>0),`完成 ${cd} / 預計 ${nct} ${cw}${d?'，實際出貨 '+shipQty(o)+' '+qu+'（'+doneDate(o).slice(5)+'）':''}`,d?[]:cl([bd.length&&`缺${bd.join('、')}，不得標示${tp.ship[1]}`,...(o.ctrs||[]).map((c,i)=>c.done?null:ct?`貨櫃${i+1}：${c.no?esc(c.no):'未填櫃號'}，尚未裝櫃完成`:`${u}${i+1}：${c.no?esc(c.no):'未填車號'}，尚未${tp.ship[1]}`),nc<nct&&`尚有 ${nct-nc} ${cw}未登記`])]}
 r.end=fin?['done',`發貨已結束，實際出貨 ${shipQty(o)} ${qu}（${doneDate(o).slice(5)}）`,[]]:['todo',`所有${u}${tp.ship[1]}後自動結束`,[`尚缺 ${Math.max(0,nct-cd)} ${cw}${tp.ship[1]}`]];
 return r}
@@ -930,24 +958,25 @@ if(!orders.length)return '<div class="card">尚無發貨單。<button class="btn
 const flO=(tab==='cal'&&calM.mode)?orders.filter(calOk):orders;if(tab==='cal'&&calM.mode&&!flO.length)return `<div class="card">沒有${esc(calM.mode)}${calM.pack?esc(calM.pack):''}的發貨單。</div>`;
 if(!flO.some(x=>x.id===flSel)){const f=flO.find(x=>!isDone(x))||flO[0];flSel=f.id;flNode=null}
 const o=orders.find(x=>x.id===flSel),p=plan().find(x=>x.id===o.id),d=flCalc(o,p);
-const LB=flLab(o),HID={pack:!LB.pack,seal:!LB.seal,label:!LB.label,cust:!LB.cust,docs:!LB.docs};if(!flNode||!d[flNode]||HID[flNode])flNode=FLN.map(a=>a[0]).find(k=>!HID[k]&&k!=='docs'&&d[k][0]!=='done')||'end';
+const LB=flLab(o),HID={pack:!LB.pack,seal:!LB.seal,label:!LB.label,cust:!LB.cust,docs:!LB.docs};const OFF=k=>LITE&&LITE_FL.includes(k);if(!flNode||!d[flNode]||HID[flNode]||OFF(flNode))flNode=FLN.map(a=>a[0]).find(k=>!HID[k]&&!OFF(k)&&k!=='docs'&&d[k][0]!=='done')||'end';
 const opts='<option value="__new">＋新增發貨單</option>'+flO.map(x=>`<option value="${esc(x.id)}" ${x.id===flSel?'selected':''}>${esc(x.id)}｜${esc(x.cust)}｜${x.qty}${qU(x)}｜${x.ship.slice(5)}${isDone(x)?'（已出貨）':''}</option>`).join('');
 const WY=300,WHK=['pack','seal','label','stage'].filter(k=>!HID[k]),CUK=['so','cust','docs'].filter(k=>!HID[k]),PY={};WHK.forEach((k,i)=>PY[k]=WY+i*56);CUK.forEach((k,i)=>PY[k]=WY+i*56);
 const NR=Math.max(WHK.length,CUK.length,3),GH=NR*56+20,GY=272+GH+18,SY=GY+26,LY=SY+70,VH=LY+14;['call','load','end'].forEach(k=>PY[k]=SY);
 const FLGd=FLG.map(a=>a[0]==='倉內作業'||a[0]==='關務'?[a[0],a[1],a[2],a[3],GH]:a[0]==='出貨'?[a[0],a[1],GY,a[3],a[4]]:a);
 const cuL=CUK.filter(k=>k!=='docs').slice(-1)[0];
-let g=FLGd.map(([t,x,y,w,h])=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#FCFCFD" stroke="#D6D9DD" stroke-width="1"/><text x="${x+w-8}" y="${y+12}" text-anchor="end" dominant-baseline="central" style="font-size:12px;fill:#5A616B">${t}</text>`).join('');
+let g=FLGd.map(([t,x,y,w,h])=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#FCFCFD" stroke="#D6D9DD" stroke-width="1"/><text x="${x+w-8}" y="${y+12}" text-anchor="end" dominant-baseline="central"${LITE&&['產線作業','品質檢驗（OQC）','倉內作業'].includes(t)?' class="fx"':''} style="font-size:12px;fill:#5A616B">${t}</text>`).join('');
 const AR=FLA.slice(0,2).concat(['M190 156V208',`M190 244V263H97V${WY-2}`,`M260 139H283V${WY-2}`],WHK.slice(1).map((k,i)=>`M97 ${PY[WHK[i]]+34}V${PY[k]-2}`),HID.cust?[]:[`M283 ${PY.so+34}V${PY.cust-2}`],[`M97 ${PY.stage+34}V${GY-9}H70V${SY-2}`,`M120 ${SY+17}H138`,`M240 ${SY+17}H258`]);
 g+=AR.map(a=>`<path d="${a}" fill="none" stroke="#8B9199" stroke-width="1.4" marker-end="url(#flArrow)"/>`).join('')+`<path d="${HID.docs?`M283 ${PY[cuL]+34}V${GY-9}H97`:`M343 ${PY[cuL]+17}H360V${GY-9}H97`}" fill="none" stroke="#8B9199" stroke-width="1.4"/>`+(!HID.seal&&!HID.docs?`<path d="${PY.seal===PY.docs?`M157 ${PY.seal+17}H221`:`M157 ${PY.seal+17}H190V${PY.docs+17}H221`}" fill="none" stroke="#8B9199" stroke-width="1.4" marker-end="url(#flArrow)"/>`:'');
 g+=FLN.filter(a=>!HID[a[0]]).map(a=>PY[a[0]]!=null?[a[0],a[1],a[2],PY[a[0]],a[4],a[5],a[6]]:a).map(([k,t0,x,y,w,h,c])=>{const t=LB[k]||t0;let fs=Math.min(14,Math.floor((w-12)/[...t].length)),L2=null;if(fs<11&&t.includes('／')){const c=t.lastIndexOf('／');L2=[t.slice(0,c),t.slice(c+1)];fs=Math.min(12,Math.floor((w-12)/Math.max(...L2.map(s=>[...s].length))))}const st=d[k][0],r=c==='out'?'fill="#EAECEE" stroke="#3A4048" stroke-width="2"':st==='doing'?'fill="#FFFFFF" stroke="#15191E" stroke-width="2.6"':'fill="#FFFFFF" stroke="#B4BAC1" stroke-width="1"';
+if(OFF(k))return `<g class="fx"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" stroke-width="1"/><text x="${x+w/2}" y="${y+h/2}" text-anchor="middle" dominant-baseline="central" style="font-size:${fs}px">${L2?`<tspan x="${x+w/2}" dy="${-fs*0.55}">${esc(L2[0])}</tspan><tspan x="${x+w/2}" dy="${fs*1.1}">${esc(L2[1])}</tspan>`:esc(t)}</text></g>`;
 return `<g data-fk="${k}" style="cursor:pointer">${k===flNode?`<rect x="${x-4}" y="${y-4}" width="${w+8}" height="${h+8}" rx="6" fill="none" stroke="#15191E" stroke-width="1" stroke-dasharray="4 3"/>`:''}<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" ${r}/><text x="${x+w/2}" y="${y+h/2}" text-anchor="middle" dominant-baseline="central" style="font-size:${fs}px;fill:#15191E">${L2?`<tspan x="${x+w/2}" dy="${-fs*0.55}">${esc(L2[0])}</tspan><tspan x="${x+w/2}" dy="${fs*1.1}">${esc(L2[1])}</tspan>`:esc(t)}</text>${st==='done'?flBadge(x+w-2,y+2):''}</g>`}).join('');
-g+=`${flBadge(24,LY)}<text x="38" y="${LY}" dominant-baseline="central" style="font-size:12px;fill:#5A616B">已完成</text><rect x="104" y="${LY-6}" width="16" height="12" rx="2" fill="#FFFFFF" stroke="#15191E" stroke-width="2.6"/><text x="128" y="${LY}" dominant-baseline="central" style="font-size:12px;fill:#5A616B">進行中</text><rect x="196" y="${LY-6}" width="16" height="12" rx="2" fill="#FFFFFF" stroke="#B4BAC1" stroke-width="1"/><text x="220" y="${LY}" dominant-baseline="central" style="font-size:12px;fill:#5A616B">未開始</text>`;
+g+=`${flBadge(24,LY)}<text x="38" y="${LY}" dominant-baseline="central" style="font-size:12px;fill:#5A616B">已完成</text><rect x="104" y="${LY-6}" width="16" height="12" rx="2" fill="#FFFFFF" stroke="#15191E" stroke-width="2.6"/><text x="128" y="${LY}" dominant-baseline="central" style="font-size:12px;fill:#5A616B">進行中</text><rect x="196" y="${LY-6}" width="16" height="12" rx="2" fill="#FFFFFF" stroke="#B4BAC1" stroke-width="1"/><text x="220" y="${LY}" dominant-baseline="central" style="font-size:12px;fill:#5A616B">未開始</text>${LITE?`<g class="fx"><rect x="276" y="${LY-6}" width="16" height="12" rx="2" stroke-width="1"/></g><text x="300" y="${LY}" dominant-baseline="central" style="font-size:12px;fill:#5A616B">不使用</text>`:''}`;
 const nk0=flNextKey(o,d,HID),nk=nk0?FLN.find(a=>a[0]===nk0):null,nextBtn=nk?`<button class="btn p" data-fnext style="width:100%;margin-top:8px">做下一步：${esc(LB[nk[0]])}</button>`:'<div class="lgl" style="margin-top:8px">所有節點已完成</div>';
 const nm=esc(LB[flNode]),[st,msg,todo]=d[flNode];
 const pill=st==='done'?`<span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;border:1px solid #B4BAC1;background:#F4F5F6;border-radius:10px;padding:1px 8px"><svg width="14" height="14" viewBox="-8 -8 16 16">${flBadge(0,0)}</svg>已完成</span>`:`<span style="font-size:12px;border:${st==='doing'?'2px solid #15191E':'1px solid #B4BAC1'};background:#FFFFFF;border-radius:10px;padding:1px 8px">${FLST[st]}</span>`;
 return `<div class="flw"><div class="fl-side"><div class="card"><label style="font-size:12px;color:var(--mut)">選擇發貨單</label><select id="flOrd" style="width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);margin-top:4px">${opts}</select><div class="r" style="margin-top:6px;color:var(--mut);font-size:13px">${esc(o.cust)}｜${o.qty} ${qU(o)}｜出貨 ${o.ship.slice(5)}｜${esc(T(o).nm)}｜${esc(carrierTxt(o))}${isDone(o)?'｜已出貨':''}</div>${nextBtn}</div></div>
 <div class="fl-ai" id="aiSlot"></div>
-<div class="fl-fig" style="background:#FFFFFF;border:1px solid #D6D9DD;border-radius:10px;padding:6px"><svg width="100%" viewBox="0 0 380 ${VH}" role="img"><title>發貨單流程圖</title><desc>發貨單建立、排程、產線產出之後，經品質檢驗（OQC），倉內作業與關務並行，兩條線匯入叫櫃，再到裝櫃完成與發貨結束。</desc><defs><marker id="flArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>${g}</svg></div>
+<div class="fl-fig" style="background:#FFFFFF;border:1px solid #D6D9DD;border-radius:10px;padding:6px"><svg width="100%" viewBox="0 0 380 ${VH}" role="img"><title>發貨單流程圖</title><desc>${LITE?'發貨單建立後辦理關務，再到叫櫃、裝櫃完成與發貨結束。排程、產線產出、品質檢驗與倉內作業以灰色顯示，不使用。':'發貨單建立、排程、產線產出之後，經品質檢驗（OQC），倉內作業與關務並行，兩條線匯入叫櫃，再到裝櫃完成與發貨結束。'}</desc><defs><marker id="flArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>${g}</svg></div>
 <div class="fl-det" style="background:#FFFFFF;border:1px solid #D6D9DD;border-radius:8px;padding:12px 14px;color:#15191E;margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span style="font-weight:700;font-size:15px">${nm}</span>${pill}</div><div style="font-size:14px;margin-top:6px;line-height:1.6">${msg}</div><div style="font-size:13px;color:#5A616B;margin-top:8px">未完成明細</div>${todo.length?`<ul style="margin:4px 0 0;padding-left:18px;font-size:14px;line-height:1.7">${todo.map(t=>`<li>${t}</li>`).join('')}</ul>`:'<div style="font-size:14px;margin-top:2px">無</div>'}${flActions(o,flNode,d)}</div></div>`}
 const canMake=(l,p)=>(l.parts||[]).some(x=>sameP(x,p));
 const baseCap=()=>{const t=prodLines.filter(l=>!l.off).reduce((s,l)=>s+(+l.cap||0),0);return t>0?t:40};
@@ -959,13 +988,13 @@ const lineUse=c=>orders.reduce((s,o)=>s+(o.lines||[]).filter(l=>l.line===c).leng
 const ordFor=e=>e.ord?orders.find(o=>o.id===e.ord):orders.find(o=>o.cust===e.cust&&hasPart(o,e.part));
 const dlP=()=>`<datalist id="dlP">${[...new Set([...prodLines.flatMap(l=>l.parts||[]),...orders.flatMap(o=>(o.lines||[]).map(l=>l.part))].filter(Boolean))].map(p=>`<option value="${esc(p)}"></option>`).join('')}</datalist>`;
 function lineOpts(part,cur){const c=prodLines.filter(x=>!x.off&&part&&canMake(x,part));let h='<option value="">請選擇…</option>'+c.map(x=>`<option value="${esc(x.code)}" ${x.code===cur?'selected':''}>${esc(x.code)}${x.name?' '+esc(x.name):''}</option>`).join('');if(cur&&!c.some(x=>x.code===cur))h+=`<option value="${esc(cur)}" selected>${esc(cur)}（不在可生產清單）</option>`;return h}
-function lrow(l,i,w,oid){const lu=w==='nf'?qU(nf):qUid(oid),pr=oid?prodOf(oid,l.part):0,lock=pr>0,cand=prodLines.filter(x=>!x.off&&l.part&&canMake(x,l.part));
-return `<div class="oc"><div class="h"><span>料號 ${i+1}${lock?` <span class="r">（已產出 ${pr} ${lu}）</span>`:''}</span>${lock?'':`<button class="btn" data-ldel data-lw="${w}" data-li="${i}">刪除</button>`}</div><div class="fm" style="margin-top:6px"><label>料號<input list="dlP" data-lf="part" data-lw="${w}" data-li="${i}" value="${esc(l.part||'')}" ${lock?'disabled':''}></label><label>數量（${lu}）<input type="number" min="${lock?pr:1}" data-lf="qty" data-lw="${w}" data-li="${i}" value="${esc(l.qty)}"></label><label class="w">品名（出貨內容）<input data-lf="name" data-lw="${w}" data-li="${i}" value="${esc(l.name||'')}"></label><label class="w">產線<select data-lf="line" data-lw="${w}" data-li="${i}">${lineOpts(l.part,l.line)}</select></label>${l.part&&!cand.length?'<div class="lgl w">此料號尚未設定可生產的產線，請到「產線維護」新增</div>':''}</div></div>`}
-const newNf=()=>({id:'',cust:'',ship:'',mode:'海運',note:'',dest:'',lines:[{id:uid(),part:'',name:'',qty:'',line:''}]});
+function lrow(l,i,w,oid){const lu=w==='nf'?qU(nf):qUid(oid),pr=oid&&!LITE?prodOf(oid,l.part):0,lock=pr>0,cand=prodLines.filter(x=>!x.off&&l.part&&canMake(x,l.part));
+return `<div class="oc"><div class="h"><span>料號 ${i+1}${lock?` <span class="r">（已產出 ${pr} ${lu}）</span>`:''}</span>${lock?'':`<button class="btn" data-ldel data-lw="${w}" data-li="${i}">刪除</button>`}</div><div class="fm" style="margin-top:6px"><label>料號<input list="dlP" data-lf="part" data-lw="${w}" data-li="${i}" value="${esc(l.part||'')}" ${lock?'disabled':''}></label><label>數量（${lu}）<input type="number" min="${lock?pr:1}" data-lf="qty" data-lw="${w}" data-li="${i}" value="${esc(l.qty)}"></label><label class="w">品名（出貨內容）<input data-lf="name" data-lw="${w}" data-li="${i}" value="${esc(l.name||'')}"></label>${LITE?'':`<label class="w">產線<select data-lf="line" data-lw="${w}" data-li="${i}">${lineOpts(l.part,l.line)}</select></label>`}${!LITE&&l.part&&!cand.length?'<div class="lgl w">此料號尚未設定可生產的產線，請到「產線維護」新增</div>':''}</div></div>`}
+const newNf=()=>({id:'',cust:'',ship:'',rdy:'',mode:'海運',note:'',dest:'',lines:[{id:uid(),part:'',name:'',qty:'',line:''}]});
 function ordForm(){if(!nf)nf=newNf();const tot=nf.lines.reduce((s,l)=>s+(+l.qty||0),0);
-return `<div class="card"><b>新增發貨單</b><div class="fm" style="margin-top:8px"><label>發貨單號<input id="fi" data-nh="id" value="${esc(nf.id)}"></label><label>對應客戶<input id="fc" data-nh="cust" list="dlC" autocomplete="off" value="${esc(nf.cust)}"></label><label>出貨日<input id="fs" type="date" data-nh="ship" value="${esc(nf.ship)}"></label><label>運輸方式<select id="fx" data-nh="mode">${['海運','空運','陸運','快遞'].map(t=>`<option ${nf.mode===t?'selected':''}>${t}</option>`).join('')}</select></label><label class="w">備註（注意事項）<input id="fn" data-nh="note" value="${esc(nf.note)}"></label><label class="w">收貨地點<select id="fd" data-nh="dest">${destOpts(custOf(nf.cust),nf.dest)}</select></label>${dlC()}${dlP()}</div><b style="display:block;margin:10px 0 6px">料號明細（合計 ${tot} ${qU(nf)}）</b>${nf.lines.map((l,i)=>lrow(l,i,'nf','')).join('')}<button class="btn" data-ladd data-lw="nf" style="width:100%">新增料號</button><button class="btn p" id="add" style="width:100%;margin-top:8px">加入發貨單</button></div>`}
+return `<div class="card"><b>新增發貨單</b><div class="fm" style="margin-top:8px"><label>發貨單號<input id="fi" data-nh="id" value="${esc(nf.id)}"></label><label>對應客戶<input id="fc" data-nh="cust" list="dlC" autocomplete="off" value="${esc(nf.cust)}"></label><label>出貨日<input id="fs" type="date" data-nh="ship" value="${esc(nf.ship)}"></label>${LITE?`<label>預計備齊日<input id="fr" type="date" data-nh="rdy" value="${esc(nf.rdy||'')}"></label>`:''}<label${LITE?' class="w"':''}>運輸方式<select id="fx" data-nh="mode">${['海運','空運','陸運','快遞'].map(t=>`<option ${nf.mode===t?'selected':''}>${t}</option>`).join('')}</select></label><label class="w">備註（注意事項）<input id="fn" data-nh="note" value="${esc(nf.note)}"></label><label class="w">收貨地點<select id="fd" data-nh="dest">${destOpts(custOf(nf.cust),nf.dest)}</select></label>${dlC()}${dlP()}</div><b style="display:block;margin:10px 0 6px">料號明細（合計 ${tot} ${qU(nf)}）</b>${nf.lines.map((l,i)=>lrow(l,i,'nf','')).join('')}<button class="btn" data-ladd data-lw="nf" style="width:100%">新增料號</button><button class="btn p" id="add" style="width:100%;margin-top:8px">加入發貨單</button></div>`}
 function elView(){const d=elD,o=orders.find(x=>x.id===d.oid);if(!o)return'';const tot=d.lines.reduce((s,l)=>s+(+l.qty||0),0);
-return `<div class="mo" data-elo><div class="md"><div style="display:flex;justify-content:space-between;align-items:center"><b>編輯料號明細｜${esc(o.id)}</b><button class="btn" data-elc>取消</button></div><div class="lgl" style="margin:4px 0 6px">合計 ${tot} ${qU(o)}。已有產出的料號，料號不可更改、不可刪除，數量不可低於已產出量。</div>${d.lines.map((l,i)=>lrow(l,i,'el',o.id)).join('')}<button class="btn" data-ladd data-lw="el" style="width:100%">新增料號</button>${dlP()}<button class="btn p" id="elSave" style="width:100%;margin-top:8px">儲存</button></div></div>`}
+return `<div class="mo" data-elo><div class="md"><div style="display:flex;justify-content:space-between;align-items:center"><b>編輯料號明細｜${esc(o.id)}</b><button class="btn" data-elc>取消</button></div><div class="lgl" style="margin:4px 0 6px">合計 ${tot} ${qU(o)}${LITE?'':'。已有產出的料號，料號不可更改、不可刪除，數量不可低於已產出量。'}</div>${d.lines.map((l,i)=>lrow(l,i,'el',o.id)).join('')}<button class="btn" data-ladd data-lw="el" style="width:100%">新增料號</button>${dlP()}<button class="btn p" id="elSave" style="width:100%;margin-top:8px">儲存</button></div></div>`}
 function pfAuto(){const o=orders.find(x=>x.id===pf.ord),l=o&&o.lines.find(x=>sameP(x.part,pf.part));pf.line='';pf.qty='';if(!l)return;pf.part=l.part;const c=prodLines.filter(x=>!x.off&&canMake(x,l.part));pf.line=c.some(x=>x.code===l.line)?l.line:(c.length===1?c[0].code:'');const r=l.qty-prodOf(o.id,l.part);pf.qty=r>0?String(r):''}
 function peView(){const d=peD,e=prodLog.find(x=>x.id===d.id);if(!e)return'';const used=usedPr(e.id),lk=used>0,o=orders.find(x=>x.id===d.ord),lo=o?o.lines:[],cand=d.part?prodLines.filter(x=>!x.off&&canMake(x,d.part)):[],ords=orders.filter(x=>!isDone(x)||x.id===d.ord);
 const lopt=cand.map(x=>`<option value="${esc(x.code)}" ${x.code===d.line?'selected':''}>${esc(x.code)}${x.name?' '+esc(x.name):''}</option>`).join('')+((d.line&&!cand.some(x=>x.code===d.line))?`<option value="${esc(d.line)}" selected>${esc(d.line)}（不在可生產清單）</option>`:'');
@@ -1016,14 +1045,14 @@ else if(a==='oqr'){oqOpen=o.id;oqF={date:S(TODAY),by:'',pass:'',fail:'',reason:'
 else if(a.startsWith('z:')){const k=a.slice(2);let i=-1;if(k==='oqc')i=zones.findIndex(z=>/^OQC/.test(z.name));else if(k==='pkg')i=zones.findIndex(z=>z.role==='pkg');else if(k==='seal')i=zones.indexOf(zWORK(o)||zSEAL());else{i=zones.findIndex(z=>z.kind==='stage'&&(z.items||[]).some(x=>x.ord===o.id));if(i<0)i=zones.findIndex(z=>z.kind==='stage')}if(i>=0){tab='zone';zEdit=i;zd={pr:'',ord:'',n:''}}}
 else if(a==='cu'){tab='cu';kForm=draftOf(o);kDirty=false}
 else if(a==='oz')ozOpen=o.id;
-else if(a==='eh')ehD={oid:o.id,cust:o.cust==='—'?'':o.cust,ship:o.ship,mode:o.mode||'海運',note:o.note||'',dest:o.dest||''};
+else if(a==='eh')ehD={oid:o.id,cust:o.cust==='—'?'':o.cust,ship:o.ship,rdy:o.rdy||'',mode:o.mode||'海運',note:o.note||'',dest:o.dest||''};
 else if(a==='fp'){pf={ord:o.id,part:(o.lines.length===1?o.lines[0].part:''),line:'',date:'',qty:''};pfAuto();fpOpen=o.id}
 else if(a==='fc'){kForm=draftOf(o);kDirty=false;fcOpen=true}
 render()}
 /* 做下一步：封膜／稱重（分箱／稱重）以 Packing List 為準、不影響流程；貨已離開作業區、只差 Packing List 時跳過 */
 const ordIn=(o,f)=>zones.filter(f).reduce((s,z)=>s+(z.items||[]).filter(x=>x.ord===o.id).reduce((a,x)=>a+x.n,0),0);
 function flNextKey(o,d,HID){HID=HID||{};const LB=flLab(o);const sealSkip=ordIn(o,z=>z.kind==='work')===0&&(ordIn(o,z=>z.kind==='stage')+shipped.filter(x=>x.ord===o.id).reduce((a,x)=>a+x.n,0))>0;
-return FLN.map(a=>a[0]).find(x=>!HID[x]&&LB[x]&&x!=='docs'&&d[x]&&d[x][0]!=='done'&&!(x==='seal'&&sealSkip))}
+return FLN.map(a=>a[0]).find(x=>!HID[x]&&!(LITE&&LITE_FL.includes(x))&&LB[x]&&x!=='docs'&&d[x]&&d[x][0]!=='done'&&!(x==='seal'&&sealSkip))}
 function flNext(o,d){const k=flNextKey(o,d);if(!k)return;flNode=k;
 const m=({create:'el',sched:'cal',prod:'fp',oqc:(oqcPass(o.id)<o.qty&&ordIn(o,z=>/^OQC/.test(z.name)||z.kind==='temp')>0)?'oqr':'oz',pack:'oz',seal:ordIn(o,z=>z.kind==='work')>0?'oz':'cu',label:'oz',stage:'oz',so:'fc',cust:'fc',call:'ed',load:'ed'})[k];
 if(m){flAct(m,o);return}
@@ -1091,7 +1120,7 @@ const dsel=toStg?`<label class="w">待出貨儲位<select data-od="${x.id}">${sg
 return `<div class="oc"><div class="h"><span>${esc(z.name)}</span><span class="r">${x.n} ${ou}</span></div><div class="r">入區 ${esc(tzT(x.t))}</div><div class="fm" style="margin-top:6px"><label>數量（${ou}）<input type="number" min="1" max="${x.n}" value="${x.n}" data-oq="${x.id}"></label>${dsel}<label class="w">${nx?`<button class="btn p" data-omv="${x.id}" style="width:100%">${nx}</button>`:''}${isS?`<button class="btn" data-osh="${x.id}" style="width:100%">已出貨</button>`:''}</label></div></div>`}).join('');
 return `<div class="mo" data-ozo><div class="md"><div style="display:flex;justify-content:space-between;align-items:center"><b>本單儲區操作｜${esc(o.id)}</b><button class="btn" data-ozc>關閉</button></div><div class="lgl" style="margin:4px 0 6px">${esc(o.cust)}｜${o.qty} ${ou}　可只移部分數量${ou!=='板'?'（'+ou+'不計入儲區容量）':''}</div><div style="margin-bottom:6px">${sum||'<span class="lgl">尚無數量</span>'}</div>${zpCard}${addCard}<b style="display:block;margin:10px 0 6px;font-size:13px">本單在儲區的數量（${mine.length} 筆）</b>${rows||'<div class="lgl">這張單目前沒有貨在儲區裡</div>'}${shN?`<b style="display:block;margin:10px 0 6px;font-size:13px">已出貨（${shN} ${ou}）</b>${shipped.map((x,k)=>[x,k]).filter(([x])=>x.ord===o.id).map(([x,k])=>`<div class="oc"><div class="h"><span>已出貨</span><span class="r">${x.n} ${ou}</span></div><div class="r">標示時間 ${esc(tzT(x.t))}</div><div class="fm" style="margin-top:6px"><label>數量（${ou}）<input type="number" min="1" max="${x.n}" value="${x.n}" data-ouq="${k}"></label><label class="w">放回待出貨儲位<select data-oud="${k}">${sgS.map(g=>`<option value="${esc(g.name)}" ${stgDef(o,x.n)===g?'selected':''}>${esc(g.name)}（${zt(g)} / ${g.cap}）${useOk(g,o)?'':'（用途不符）'}</option>`).join('')}</select></label><label class="w"><button class="btn" data-oun="${k}" style="width:100%">取消出貨</button></label></div></div>`).join('')}<div class="lgl hlp">取消出貨會把數量放回待出貨區，適用於誤按「已出貨」</div>`:''}</div></div>`}
 function ehView(){const d=ehD,o=orders.find(x=>x.id===d.oid);if(!o)return'';const c=custOf(d.cust);
-return `<div class="mo" data-eho><div class="md"><div style="display:flex;justify-content:space-between;align-items:center"><b>編輯表頭｜${esc(o.id)}</b><button class="btn" data-ehc>取消</button></div><div class="fm" style="margin-top:8px"><label>對應客戶<input data-eh="cust" list="dlC" autocomplete="off" value="${esc(d.cust)}"></label><label>出貨日<input type="date" data-eh="ship" value="${esc(d.ship)}"></label><label>運輸方式<select data-eh="mode">${['海運','空運','陸運','快遞'].map(t=>`<option ${d.mode===t?'selected':''}>${t}</option>`).join('')}</select></label><label>收貨地點<select data-eh="dest">${destOpts(c,d.dest)}</select></label><label class="w">備註（注意事項）<input data-eh="note" value="${esc(d.note)}"></label></div>${dlC()}<button class="btn p" id="ehSave" style="width:100%;margin-top:10px">儲存</button></div></div>`}
+return `<div class="mo" data-eho><div class="md"><div style="display:flex;justify-content:space-between;align-items:center"><b>編輯表頭｜${esc(o.id)}</b><button class="btn" data-ehc>取消</button></div><div class="fm" style="margin-top:8px"><label>對應客戶<input data-eh="cust" list="dlC" autocomplete="off" value="${esc(d.cust)}"></label><label>出貨日<input type="date" data-eh="ship" value="${esc(d.ship)}"></label>${LITE?`<label>預計備齊日<input type="date" data-eh="rdy" value="${esc(d.rdy||'')}"></label>`:''}<label>運輸方式<select data-eh="mode">${['海運','空運','陸運','快遞'].map(t=>`<option ${d.mode===t?'selected':''}>${t}</option>`).join('')}</select></label><label${LITE?' class="w"':''}>收貨地點<select data-eh="dest">${destOpts(c,d.dest)}</select></label><label class="w">備註（注意事項）<input data-eh="note" value="${esc(d.note)}"></label></div>${dlC()}<button class="btn p" id="ehSave" style="width:100%;margin-top:10px">儲存</button></div></div>`}
 const planDay=(n,ids)=>qTxt((SCH.days[n]||[]).filter(x=>ids.has(x.ord)).reduce((m,x)=>qAdd(m,x.u||'板',x.p),{}));
 async function setActual(ord,part,line,day,v){const o=orders.find(x=>x.id===ord);v=Math.max(0,Math.floor(+v)||0);
 const es=prodLog.filter(e=>e.ord===ord&&sameP(e.part,part)&&e.line===line&&D(e.date)===day);
@@ -1196,26 +1225,27 @@ let m=/^(\d{4})[-\/.年](\d{1,2})[-\/.月](\d{1,2})[日號号]?$/.exec(s);if(m)r
 m=/^(\d{1,2})[-\/.月](\d{1,2})[日號号]?$/.exec(s);if(m){let n=mk(y0,+m[1],+m[2]);if(n!==null&&n<TODAY-180)n=mk(y0+1,+m[1],+m[2]);return n}return null};
 const aiFindOrd=id=>{const k=String(id||'').trim().toUpperCase();if(!k)return null;const ex=orders.find(o=>o.id.toUpperCase()===k);if(ex)return ex;const c=orders.filter(o=>o.id.toUpperCase().includes(k));return c.length===1?c[0]:null};
 const aiZoneOf=oid=>{const a={};zones.forEach(z=>{const n=(z.items||[]).filter(x=>x.ord===oid).reduce((s,x)=>s+x.n,0);if(n)a[z.name]=n+' '+qUid(oid)});const sh=shipped.filter(x=>x.ord===oid).reduce((s,x)=>s+x.n,0);if(sh)a['已出貨']=sh+' '+qUid(oid);return Object.keys(a).length?a:'尚未進倉'};
-function aiSum(o){const done=isDone(o);return{單號:o.id,客戶:o.cust,數量:o.qty,單位:qU(o),出貨日:o.ship,出貨日與今天:done?'已出貨':(o.shipN===TODAY?'今天出貨':o.shipN>TODAY?`還有 ${o.shipN-TODAY} 天`:`已過出貨日 ${TODAY-o.shipN} 天，仍未出貨`),料號:(o.lines||[]).map(l=>`${l.part} ${l.qty} ${qU(o)}（產線 ${l.line||'未指定'}）`),狀態:done?'已出貨（'+doneDate(o)+'）':(o.ok?stTxt[o.state]:'來不及：'+aiTxt(schedMsg(o))),備齊日:o.ok?S(o.ready):'排程未完成',緩衝天數:o.ok?o.buf:null,出貨類型:T(o).nm,業者:carrierTxt(o),SO或航班:T(o).book?(bk(o)||'未取得'):'此類型不需要',訂艙編號:o.bookNo||'未填（選填）',安排運輸缺項:blk(o).length?blk(o):'無',完成前缺項:blkDone(o).length?blkDone(o):'無',OQC逾期:o.oqcOver?`已逾預設天數 ${o.oqcOver} 天，備齊日暫依今天推算`:'無',OQC提醒:o.oqcWarn||'無',運輸進度:`${T(o).unit}完成 ${ctDone(o).length} / 預計 ${nctOf(o)}（已登記 ${(o.ctrs||[]).length} 筆）`}}
+function aiSum(o){const done=isDone(o);return{單號:o.id,客戶:o.cust,數量:o.qty,單位:qU(o),出貨日:o.ship,出貨日與今天:done?'已出貨':(o.shipN===TODAY?'今天出貨':o.shipN>TODAY?`還有 ${o.shipN-TODAY} 天`:`已過出貨日 ${TODAY-o.shipN} 天，仍未出貨`),料號:(o.lines||[]).map(l=>`${l.part} ${l.qty} ${qU(o)}${LITE?'':'（產線 '+(l.line||'未指定')+'）'}`),狀態:done?'已出貨（'+doneDate(o)+'）':(o.ok||LITE?stTxt[o.state]:'來不及：'+aiTxt(schedMsg(o))),備齊日:o.ok?S(o.ready):LITE?'未填':'排程未完成',緩衝天數:o.ok?o.buf:null,出貨類型:T(o).nm,業者:carrierTxt(o),SO或航班:T(o).book?(bk(o)||'未取得'):'此類型不需要',訂艙編號:o.bookNo||'未填（選填）',安排運輸缺項:blk(o).length?blk(o):'無',完成前缺項:blkDone(o).length?blkDone(o):'無',...(LITE?{}:{OQC逾期:o.oqcOver?`已逾預設天數 ${o.oqcOver} 天，備齊日暫依今天推算`:'無',OQC提醒:o.oqcWarn||'無'}),運輸進度:`${T(o).unit}完成 ${ctDone(o).length} / 預計 ${nctOf(o)}（已登記 ${(o.ctrs||[]).length} 筆）`}}
 const AI_TNAME={get_stats:'統計',get_day_overview:'查詢當日概況',get_order_status:'查詢發貨單',list_orders:'列出發貨單',get_zone_status:'查詢儲區',get_production:'查詢產線產出',find_orders:'搜尋發貨單'};
-const AI_TOOLS=[
-{type:'function',function:{name:'get_day_overview',description:'查詢某一天的出貨、應取 SO／航班、應安排運輸（叫櫃、派車、預約快遞）與各產線產出。問「今天要出哪些貨」「今天要做什麼」「某天有什麼事」時使用。',parameters:{type:'object',properties:{date:{type:'string',description:'日期 YYYY-MM-DD，省略代表今天'}}}}},
-{type:'function',function:{name:'get_order_status',description:'查詢單一發貨單的完整狀態：出貨類型、業者、排程、產出、儲區、關務文件、運輸紀錄，以及流程各節點已完成或還缺什麼。問「這張單還缺什麼」「某張單進度」時使用。',parameters:{type:'object',properties:{order_id:{type:'string',description:'發貨單號，例如 SH-2611001。使用者說「這張單」時，填目前選取的單號'}},required:['order_id']}}},
-{type:'function',function:{name:'list_orders',description:'依條件列出發貨單，結果依出貨日排序。問某段期間的出貨時，用 ship_from、ship_to 限定出貨日範圍。',parameters:{type:'object',properties:{filter:{type:'string',enum:['open','missing_so','missing_customs','late','tight','unscheduled','upcoming_7d','overdue','shipped','all'],description:'open=進行中；missing_so=缺 SO；missing_customs=缺安排運輸所需文件（不得叫櫃或派車）；late=來不及；tight=緊；unscheduled=排程不足；upcoming_7d=今天起 7 天內出貨；overdue=已過出貨日仍未出貨；shipped=已出貨；all=全部'},ship_from:{type:'string',description:'出貨日起，YYYY-MM-DD，可省略'},ship_to:{type:'string',description:'出貨日迄，YYYY-MM-DD，可省略'}},required:['filter']}}},
+const AI_TOOLS_ALL=[
+{type:'function',function:{name:'get_day_overview',description:'查詢某一天的出貨、應取 SO／航班、應安排運輸（叫櫃、派車、預約快遞）'+(LITE?'':'與各產線產出')+'。問「今天要出哪些貨」「今天要做什麼」「某天有什麼事」時使用。',parameters:{type:'object',properties:{date:{type:'string',description:'日期 YYYY-MM-DD，省略代表今天'}}}}},
+{type:'function',function:{name:'get_order_status',description:'查詢單一發貨單的完整狀態：出貨類型、業者、'+(LITE?'備齊日':'排程、產出、儲區')+'、關務文件、運輸紀錄，以及流程各節點已完成或還缺什麼。問「這張單還缺什麼」「某張單進度」時使用。',parameters:{type:'object',properties:{order_id:{type:'string',description:'發貨單號，例如 SH-2611001。使用者說「這張單」時，填目前選取的單號'}},required:['order_id']}}},
+{type:'function',function:{name:'list_orders',description:'依條件列出發貨單，結果依出貨日排序。問某段期間的出貨時，用 ship_from、ship_to 限定出貨日範圍。',parameters:{type:'object',properties:{filter:{type:'string',enum:['open','missing_so','missing_customs','late','tight','unscheduled','upcoming_7d','overdue','shipped','all'],description:'open=進行中；missing_so=缺 SO；missing_customs=缺安排運輸所需文件（不得叫櫃或派車）；late=來不及；tight=緊；unscheduled='+(LITE?'未填備齊日':'排程不足')+'；upcoming_7d=今天起 7 天內出貨；overdue=已過出貨日仍未出貨；shipped=已出貨；all=全部'},ship_from:{type:'string',description:'出貨日起，YYYY-MM-DD，可省略'},ship_to:{type:'string',description:'出貨日迄，YYYY-MM-DD，可省略'}},required:['filter']}}},
 {type:'function',function:{name:'get_zone_status',description:'查詢各儲區（OQC 區、臨時儲區、包裝區、封膜區、分箱／稱重區、待出貨 A～F 與其用途）的數量（板、箱、件分開列出）、容量（只算板）、使用率與警示。',parameters:{type:'object',properties:{}}}},
 {type:'function',function:{name:'get_production',description:'查詢某一天各產線的計畫產出、實際產出與當日產能。',parameters:{type:'object',properties:{date:{type:'string',description:'日期 YYYY-MM-DD，省略代表今天'},line:{type:'string',description:'產線代號，例如 L1；省略代表全部產線'}}}}},
 {type:'function',function:{name:'get_stats',description:'出貨量統計（與「統計報表」頁同一套計算）：某一週、某一月或某一年的出貨數量（板、箱、件分開統計，不可相加）、單數、各客戶／料號／出貨類型的排名與占比，以及和上一期比較的增減。問到合計、總共、最多、排名、占比、比較、某期間出貨量時，一定要用這個工具，不可自己加總。',parameters:{type:'object',properties:{period:{type:'string',enum:['week','month','year'],description:'week=週（星期一開始）；month=月；year=年。例如「12月」用 month，「今年」用 year，「本週」用 week'},date:{type:'string',description:'期間內的任一天，YYYY-MM-DD；例如 2026 年 12 月填 2026-12-01，今年填今天；省略代表今天'},dimension:{type:'string',enum:['customer','part','type'],description:'排名的分類：customer=客戶；part=料號；type=出貨類型。省略代表 customer'},customer:{type:'string',description:'只看某一位客戶時填客戶名稱，可省略'},part:{type:'string',description:'只看某一個料號時填料號，可省略'},top:{type:'number',description:'排名列出前幾名，預設 10'},unit:{type:'string',enum:['板','箱','件'],description:'只看某一種數量單位時填寫；省略代表各單位分開列出'}}}}},
-{type:'function',function:{name:'find_orders',description:'用關鍵字搜尋發貨單，可搜客戶、料號、品名、產線或單號片段。',parameters:{type:'object',properties:{keyword:{type:'string',description:'關鍵字，例如 甲客戶、PX-100'}},required:['keyword']}}}];
+{type:'function',function:{name:'find_orders',description:'用關鍵字搜尋發貨單，可搜客戶、料號、品名'+(LITE?'':'、產線')+'或單號片段。',parameters:{type:'object',properties:{keyword:{type:'string',description:'關鍵字，例如 甲客戶、PX-100'}},required:['keyword']}}}];
+const AI_TOOLS=LITE?AI_TOOLS_ALL.filter(t=>!['get_zone_status','get_production'].includes(t.function.name)):AI_TOOLS_ALL;
 const AI_RUN={
 get_day_overview(a){const n=aiDay(a.date);if(n===null)return{錯誤:'日期格式不正確，請用 YYYY-MM-DD'};const pl=plan();
 const ship=pl.filter(o=>o.shipN===n).map(aiSum);
 const so=pl.filter(o=>o.ok&&!o.soNo&&T(o).book&&!bk(o)&&!isDone(o)&&n>=o.soFrom&&n<=o.soTo).map(o=>({單號:o.id,客戶:o.cust,項目:'取得'+T(o).book,建議區間:soRng(o),已逾建議區間:soLate(o)}));
 const call=pl.filter(o=>callPend(o)&&inCall(o,n)).map(o=>({單號:o.id,客戶:o.cust,項目:T(o).ship[0],建議區間:callTxt(o),已叫:callN(o)+' / '+nctOf(o),受阻原因:blk(o).length?'缺'+blk(o).join('、'):'無'}));
-return{日期:S(n),是否為今天:n===TODAY,當日出貨:ship.length?ship:'無',應取SO或航班:so.length?so:'無',應安排運輸:call.length?call:'無',產線產出:AI_RUN.get_production({date:S(n)}).產線}},
+return{日期:S(n),是否為今天:n===TODAY,當日出貨:ship.length?ship:'無',應取SO或航班:so.length?so:'無',應安排運輸:call.length?call:'無',...(LITE?{}:{產線產出:AI_RUN.get_production({date:S(n)}).產線})}},
 get_order_status(a){const o0=aiFindOrd(a.order_id);if(!o0)return{錯誤:'找不到發貨單 '+(a.order_id||''),現有單號:orders.map(o=>o.id)};const p=plan().find(x=>x.id===o0.id),d=flCalc(o0,p);
-const LB=flLab(o0),flow=FLN.filter(([k])=>LB[k]).map(([k])=>({節點:LB[k],狀態:FLST[d[k][0]],說明:aiTxt(d[k][1]),未完成明細:d[k][2].length?d[k][2].map(aiTxt):'無'}));
+const LB=flLab(o0),flow=FLN.filter(([k])=>LB[k]&&!(LITE&&LITE_FL.includes(k))).map(([k])=>({節點:LB[k],狀態:FLST[d[k][0]],說明:aiTxt(d[k][1]),未完成明細:d[k][2].length?d[k][2].map(aiTxt):'無'}));
 const c=custOf(o0.cust),dst=c&&c.dests.find(x=>x.id===o0.dest);
-return{...aiSum(p),運輸方式:o0.mode||'未填',備註:o0.note||'無',收貨地點:dst?{名稱:dst.name,運輸方式:dst.mode||'',要求:dst.tags&&dst.tags.length?dst.tags:'無',備註:dst.note||'無'}:'未指定',['建議取得'+(T(o0).book||'SO')+'區間']:T(o0).book?(p.ok?soRng(p):'排程未完成'):'此類型不需要',取SO提醒:soMsg(p)||'無',['建議'+T(o0).ship[0]+'區間']:p.ok?callTxt(p):'排程未完成',進倉編號:o0.cfsNo||'未填',航班:o0.flight||'未填',MAWB:o0.mawb||'未填',HAWB:o0.hawb||'未填',快遞提單AWB:o0.awb||'未填',出貨單號:o0.dnNo||'未填',重量材積:T(o0).work?(plRows(o0.pl).length?Object.assign(T(o0).box?{箱數:plRows(o0.pl).length}:{},{毛重kg:o0.gw,材積CBM:o0.cbm,來源:'Packing List 合計'}):'Packing List 未填'):'不適用',船名航次:(o0.vessel||o0.voyage)?(o0.vessel||'未填')+' / '+(o0.voyage||'未填'):'未填',截關日:o0.cutoff||'未填',...(['fcl','lcl'].includes(tpOf(o0))?{開航日:o0.etd||'未填'}:{}),...(['airp','airb'].includes(tpOf(o0))?{起飛日:o0.fltDate||'未填'}:{}),...(tpOf(o0)==='fcl'?{地區掛號:o0.regCode?regLab(o0.regCode):'未選',報關:bnd()?(decOk(o0)?{報單號碼:o0.decNo,放行日:o0.relDate}:'未完成（保稅區需報關完成才能領櫃）'):'非保稅區，不需要',貨櫃Freetime:(o0.ctrs||[]).length?o0.ctrs.map((c,i)=>{const f=ftCalc(o0,c);return{貨櫃:i+1,櫃號:c.no||'未填',領空櫃日:c.pick||'未填',預計裝櫃日:c.load||'未填',交重櫃日:c.gin||'未填',鎖定日期:c.lock?'是':'否',場外:f.pk!=null?`已用 ${f.oUsed} 天／免費 ${f.fo!=null?f.fo+' 天':'未填'}`:'尚未領空櫃',場內:f.iUsed!=null?`${f.iUsed} 天／免費 ${f.fi!=null?f.fi+' 天':'未填'}`:'尚未交重櫃'}}):'尚未登記貨櫃',提醒:ordAlerts(o0).length?ordAlerts(o0).map(a=>a[1]):'無'}:{}),OQC:{數量單位:qU(o0),合格數量:oqcPass(o0.id),不合格數量:oqcFail(o0.id),檢驗次數:oqcOf(o0.id).length,尚待合格:Math.max(0,o0.qty-oqcPass(o0.id))},Invoice:o0.invNo||'未填',關務附件數:(o0.files||[]).length,儲區分布:aiZoneOf(o0.id),流程:flow}},
+return{...aiSum(p),運輸方式:o0.mode||'未填',備註:o0.note||'無',收貨地點:dst?{名稱:dst.name,運輸方式:dst.mode||'',要求:dst.tags&&dst.tags.length?dst.tags:'無',備註:dst.note||'無'}:'未指定',['建議取得'+(T(o0).book||'SO')+'區間']:T(o0).book?(p.ok?soRng(p):LITE?'未填備齊日，無法計算':'排程未完成'):'此類型不需要',取SO提醒:soMsg(p)||'無',['建議'+T(o0).ship[0]+'區間']:p.ok?callTxt(p):LITE?'未填備齊日，無法計算':'排程未完成',進倉編號:o0.cfsNo||'未填',航班:o0.flight||'未填',MAWB:o0.mawb||'未填',HAWB:o0.hawb||'未填',快遞提單AWB:o0.awb||'未填',出貨單號:o0.dnNo||'未填',重量材積:T(o0).work?(plRows(o0.pl).length?Object.assign(T(o0).box?{箱數:plRows(o0.pl).length}:{},{毛重kg:o0.gw,材積CBM:o0.cbm,來源:'Packing List 合計'}):'Packing List 未填'):'不適用',船名航次:(o0.vessel||o0.voyage)?(o0.vessel||'未填')+' / '+(o0.voyage||'未填'):'未填',截關日:o0.cutoff||'未填',...(['fcl','lcl'].includes(tpOf(o0))?{開航日:o0.etd||'未填'}:{}),...(['airp','airb'].includes(tpOf(o0))?{起飛日:o0.fltDate||'未填'}:{}),...(tpOf(o0)==='fcl'?{地區掛號:o0.regCode?regLab(o0.regCode):'未選',報關:bnd()?(decOk(o0)?{報單號碼:o0.decNo,放行日:o0.relDate}:'未完成（保稅區需報關完成才能領櫃）'):'非保稅區，不需要',貨櫃Freetime:(o0.ctrs||[]).length?o0.ctrs.map((c,i)=>{const f=ftCalc(o0,c);return{貨櫃:i+1,櫃號:c.no||'未填',領空櫃日:c.pick||'未填',預計裝櫃日:c.load||'未填',交重櫃日:c.gin||'未填',鎖定日期:c.lock?'是':'否',場外:f.pk!=null?`已用 ${f.oUsed} 天／免費 ${f.fo!=null?f.fo+' 天':'未填'}`:'尚未領空櫃',場內:f.iUsed!=null?`${f.iUsed} 天／免費 ${f.fi!=null?f.fi+' 天':'未填'}`:'尚未交重櫃'}}):'尚未登記貨櫃',提醒:ordAlerts(o0).length?ordAlerts(o0).map(a=>a[1]):'無'}:{}),...(LITE?{}:{OQC:{數量單位:qU(o0),合格數量:oqcPass(o0.id),不合格數量:oqcFail(o0.id),檢驗次數:oqcOf(o0.id).length,尚待合格:Math.max(0,o0.qty-oqcPass(o0.id))}}),Invoice:o0.invNo||'未填',關務附件數:(o0.files||[]).length,...(LITE?{}:{儲區分布:aiZoneOf(o0.id)}),流程:flow}},
 list_orders(a){const pl=plan(),f=a.filter||'open',op=o=>!isDone(o);const F={open:op,missing_so:o=>op(o)&&T(o).bkf==='so'&&!o.so,missing_customs:o=>op(o)&&blk(o).length>0,late:o=>op(o)&&o.state==='late',tight:o=>op(o)&&o.state==='tight',unscheduled:o=>op(o)&&!o.ok,upcoming_7d:o=>op(o)&&o.shipN>=TODAY&&o.shipN<=TODAY+7,overdue:o=>op(o)&&o.shipN<TODAY,shipped:isDone,all:()=>true}[f];if(!F)return{錯誤:'不支援的條件 '+f};const a0=a.ship_from?aiDay(a.ship_from):-Infinity,a1=a.ship_to?aiDay(a.ship_to):Infinity;if(a0===null||a1===null)return{錯誤:'出貨日範圍格式不正確，請用 YYYY-MM-DD'};const r=pl.filter(o=>F(o)&&o.shipN>=a0&&o.shipN<=a1).sort((x,y)=>x.shipN-y.shipN).map(aiSum);return{條件:f,出貨日範圍:(a.ship_from||a.ship_to)?`${a.ship_from?S(a0):'不限'} ~ ${a.ship_to?S(a1):'不限'}`:'不限',筆數:r.length,合計數量:qTxt(r.reduce((m,x)=>qAdd(m,x.單位,x.數量),{}))||0,發貨單:r.length?r:'無'}},
 get_zone_status(){const z=zones.map(q=>{const s=zst(q);return{儲區:q.name,性質:q.kind==='work'?'作業區（不計入儲區利用率）':q.kind==='temp'?'臨時儲區（僅供 OQC）':q.kind==='stage'?'待出貨儲位（用途：'+(q.use||['共用']).join('、')+'）':'儲區',數量:qTxt(ztU(q),'＋')||'0 板',容量:q.kind==='work'?'不適用':(q.cap||'未設定'),使用率:s.p==null?'不適用':Math.round(s.p)+'%',狀態:s.t,無SO板數:noso(q),停留逾1天板數:tmpOld(q)||0}});const ab=zones.filter(q=>q.kind==='stage'),sn=ab.reduce((s,q)=>s+zt(q),0),sc=ab.reduce((s,q)=>s+q.cap,0);const byU={},sX={};ab.forEach(q=>{(q.items||[]).forEach(x=>{const o=orders.find(y=>y.id===x.ord),u=o?T(o).use:'未指定發貨單';qAdd(byU[u]=byU[u]||{},qU(o),x.n)});const m=ztU(q);UNITS.slice(1).forEach(u=>{if(m[u])qAdd(sX,u,m[u])})});return{儲區:z,待出貨合計:`${sn} / ${sc} 板`+(qTxt(sX)?'，另有 '+qTxt(sX,'＋')+'（箱、件不計入容量）':''),待出貨依類型:Object.keys(byU).length?Object.fromEntries(Object.entries(byU).map(([k,m])=>[k,qTxt(m,'＋')])):'無',海運整櫃約當40尺櫃:(((byU['海運整櫃']||{})['板']||0)/24).toFixed(1)+' 個',提示:aiTxt(tmpInfo())||'無'}},
 get_production(a){const n=aiDay(a.date);if(n===null)return{錯誤:'日期格式不正確，請用 YYYY-MM-DD'};plan();const lc=a.line?String(a.line).trim().toUpperCase():'';
@@ -1263,14 +1293,15 @@ return `你是「${AI_NAME}」，工廠出貨排程系統的查詢助理。今�
 ・標示完成前還需要：空運＝MAWB 或 HAWB；快遞＝快遞提單 AWB。
 ・只有海運整櫃使用貨櫃：40 尺櫃裝 24 板，20 尺櫃裝 12 板。
 ・海運整櫃 Freetime（每個貨櫃各自計算，含頭尾）：場外＝領空櫃日到交重櫃日；場內＝交重櫃日到截關日。已用天數超過免費期就是超期。其他類型改用派車或取件紀錄。
-・備齊日＝最後生產日＋OQC 檢驗 ${P.oqcD} 天＋後段處理（包裝、封膜等）${P.proc} 天；緩衝＝出貨日－備齊日；緩衝小於 0 為「來不及」，0～2 天為「緊」，3 天以上為「正常」。
+・備齊日＝${LITE?'發貨單上人工填寫的「預計備齊日」，沒填就是「未填備齊日」，不判斷是否來不及':`最後生產日＋OQC 檢驗 ${P.oqcD} 天＋後段處理（包裝、封膜等）${P.proc} 天`}；緩衝＝出貨日－備齊日；緩衝小於 0 為「來不及」，0～2 天為「緊」，3 天以上為「正常」。
 ・叫櫃／派車前置 ${P.lead} 天。
-・海運整櫃、併櫃的建議取 SO 區間：從開始生產那天，到「出貨日、截關日各扣叫櫃前置天數，取較早的一天」，不受備齊日限制；出貨日來不及但趕得上截關時，最晚日改依截關日；備齊日晚於截關日時趕不上這班船，不建議取這班的 SO，以工具回傳的「取SO提醒」為準。
-・流程：發貨單建立 → 排程 → 產線產出 → 品質檢驗（OQC，記錄合格與不合格數量；${P.oqcGate==='warn'?'未合格移出只提醒':'只有 OQC 合格的數量能移出 OQC 區'}）→ 倉內作業（包裝區 → 作業區 → 待出貨區）與關務文件並行 → 安排運輸（叫櫃、派車或預約快遞）→ 完成（裝櫃、交付、收件或簽收）→ 發貨結束。陸運不經過作業區；海運、空運、快遞的作業區都包含貼嘜頭，陸運不需要。
+・海運整櫃、併櫃的建議取 SO 區間：從${LITE?'今天':'開始生產那天'}，到「出貨日、截關日各扣叫櫃前置天數，取較早的一天」，不受備齊日限制；出貨日來不及但趕得上截關時，最晚日改依截關日；備齊日晚於截關日時趕不上這班船，不建議取這班的 SO，以工具回傳的「取SO提醒」為準。
+${LITE?`・流程：發貨單建立 → 關務文件 → 安排運輸（叫櫃、派車或預約快遞）→ 完成（裝櫃、交付、收件或簽收）→ 發貨結束。
+・本系統不管理產線產出、OQC 檢驗與儲位，被問到時說明系統沒有這些資料。`:`・流程：發貨單建立 → 排程 → 產線產出 → 品質檢驗（OQC，記錄合格與不合格數量；${P.oqcGate==='warn'?'未合格移出只提醒':'只有 OQC 合格的數量能移出 OQC 區'}）→ 倉內作業（包裝區 → 作業區 → 待出貨區）與關務文件並行 → 安排運輸（叫櫃、派車或預約快遞）→ 完成（裝櫃、交付、收件或簽收）→ 發貨結束。陸運不經過作業區；海運、空運、快遞的作業區都包含貼嘜頭，陸運不需要。
 ・待出貨 A～F 依用途區隔（海運整櫃、海運併櫃、空運、快遞、陸運、共用）。
-・臨時儲區只供 OQC 使用：OQC 滿了才能放，最多 40 板，只能移回 OQC。
+・臨時儲區只供 OQC 使用：OQC 滿了才能放，最多 40 板，只能移回 OQC。`}
 
-用語：SO＝Shipping Order（訂艙／裝貨單號）；叫櫃＝安排貨櫃到廠；派車＝安排車輛載運；進倉編號＝併櫃送 CFS 倉的入倉單號；MAWB／HAWB＝空運主／分提單；AWB＝快遞提單；承攬業者＝貨代；掛號＝海關船隻掛號（船名、航次）；海掛＝保稅區報關用的海關船隻掛號，含地區掛號（高掛 B、基掛 A、中掛 D、北掛 C）；領空櫃＝到貨櫃場領取空櫃；交重櫃＝裝好的重櫃交回貨櫃場；截關日＝報關截止日；OQC＝出貨品質檢驗；包裝、封膜＝出貨前的包裝作業；板＝棧板。`}
+用語：SO＝Shipping Order（訂艙／裝貨單號）；叫櫃＝安排貨櫃到廠；派車＝安排車輛載運；進倉編號＝併櫃送 CFS 倉的入倉單號；MAWB／HAWB＝空運主／分提單；AWB＝快遞提單；承攬業者＝貨代；掛號＝海關船隻掛號（船名、航次）；海掛＝保稅區報關用的海關船隻掛號，含地區掛號（高掛 B、基掛 A、中掛 D、北掛 C）；領空櫃＝到貨櫃場領取空櫃；交重櫃＝裝好的重櫃交回貨櫃場；截關日＝報關截止日；${LITE?'':'OQC＝出貨品質檢驗；包裝、封膜＝出貨前的包裝作業；'}板＝棧板。`}
 async function aiChat(msgs,sig,onTxt){
 const r=await fetch(AI_CFG.url+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:AI_CFG.model,messages:msgs,tools:AI_TOOLS,stream:true,think:AI_CFG.think,options:{num_ctx:AI_CFG.ctx,temperature:AI_CFG.temp}}),signal:sig});
 if(!r.ok){let t='';try{t=await r.text()}catch(e){}const er=new Error(t||('HTTP '+r.status));er.status=r.status;throw er}
@@ -1334,7 +1365,7 @@ fab.onclick=()=>{AI.open=true;aiMount();if(aiS().on&&AI.down&&!AI.busy)aiPing();
 ov.onclick=e=>{if(e.target===ov){AI.open=false;aiMount()}};
 card.querySelector('.aiw').addEventListener('pointermove',e=>{const r=e.currentTarget.getBoundingClientRect();AI.main.pointer((e.clientX-r.left)/r.width-.5,(e.clientY-r.top)/r.height-.5)});
 card.querySelector('.aiw').addEventListener('pointerleave',()=>AI.main.pointer(0,0));
-aiSay('我是'+AI_NAME+'。可以幫你查詢發貨單狀態、當日出貨、缺 SO 或關務的單、儲區與產線產出。我只負責查詢與回答，不會修改任何資料。','a');if(aiS().url)AI_CFG.url=aiS().url;if(aiS().model)AI_CFG.model=aiS().model;if(aiS().on)aiPing();else aiMode('alert');
+aiSay('我是'+AI_NAME+'。可以幫你查詢發貨單狀態、當日出貨、缺 SO 或關務的單'+(LITE?'與出貨統計':'、儲區與產線產出')+'。我只負責查詢與回答，不會修改任何資料。','a');if(aiS().url)AI_CFG.url=aiS().url;if(aiS().model)AI_CFG.model=aiS().model;if(aiS().on)aiPing();else aiMode('alert');
 if(window.ResizeObserver){const ro=new ResizeObserver(()=>{AI.main.resize();AI.mini.resize()});ro.observe(card.querySelector('.aiw'));ro.observe(fab)}
 const mq=matchMedia('(min-width:900px)');if(mq.addEventListener)mq.addEventListener('change',()=>aiMount());else mq.addListener(()=>aiMount());
 document.addEventListener('visibilitychange',()=>aiMount())}
@@ -1347,7 +1378,7 @@ aiCtx()}
 /* ===== 完成產出：勾選後補上剩餘產出紀錄（auto），倉管可先安排儲位 ===== */
 function apAdd(o,l){const left=(+l.qty||0)-prodOf(o.id,l.part);if(left<=0)return true;let line=(l.line&&prodLines.some(x=>x.code===l.line&&!x.off))?l.line:((prodLines.find(x=>!x.off&&canMake(x,l.part))||{}).code||'');if(!line)return false;prodLog.push({id:uid(),ord:o.id,part:l.part,line,cust:o.cust,date:S(TODAY),qty:left,auto:1});lg(o,'完成產出：'+l.part+' '+left+' '+qU(o));return true}
 function apDel(o,l){const es=prodLog.filter(e=>e.auto&&e.ord===o.id&&sameP(e.part,l.part));if(es.some(e=>usedPr(e.id)>0)){toast('料號 '+l.part+' 已有貨移入儲區或已出貨，不能取消完成產出');return false}prodLog=prodLog.filter(e=>!es.includes(e));lg(o,'取消完成產出：'+l.part);return true}
-function autoProd(o){(o.lines||[]).forEach(l=>apAdd(o,l))}
+function autoProd(o){if(LITE)return;(o.lines||[]).forEach(l=>apAdd(o,l))}
 function apCard(){const os=orders.filter(x=>!isDone(x)&&(x.lines||[]).length);return `<div class="card"><b>完成產出</b><div class="lgl hlp">勾選後即視為該料號全部產出，倉管可先安排儲位</div><div style="margin:8px 0;font-size:13px">自動完成產出：<b>${P.autoProd?'開啟中':'關閉'}</b><span class="lgl hlp">（可到設定頁修改）</span></div>${os.length?os.map(o=>`<div class="oc"><div class="h"><span>${esc(o.id)}｜${esc(o.cust)}｜出貨 ${o.ship.slice(5)}</span></div>${o.lines.map((l,li)=>{const pr=prodOf(o.id,l.part),q=+l.qty||0,full=pr>=q,au=prodLog.some(e=>e.auto&&e.ord===o.id&&sameP(e.part,l.part)),lock=full&&!au;return `<label style="display:flex;gap:6px;align-items:center;margin-top:4px;cursor:pointer"><input type="checkbox" data-apo="${esc(o.id)}" data-api="${li}" ${full?'checked':''} ${lock?'disabled':''}>${esc(l.part)}（已產出 ${pr} / ${q} ${qU(o)}）${lock?'<span class="lgl">已由產出紀錄完成</span>':''}</label>`}).join('')}</div>`).join(''):'<div class="lgl">目前沒有未完成的發貨單</div>'}</div>`}
 function prodPanel(){if(!pf.date)pf.date=S(sel);
 const ords=orders.filter(x=>!isDone(x)||x.id===pf.ord),o=orders.find(x=>x.id===pf.ord),lo=o?(o.lines||[]):[],cand=(o&&pf.part)?prodLines.filter(x=>!x.off&&canMake(x,pf.part)):[];
@@ -1415,8 +1446,8 @@ sec('料號',R.part);sec('客戶',R.cust);sec('出貨類型',R.type);
 const blob=new Blob(['\ufeff'+L.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(blob),el=document.createElement('a');el.href=u;el.download=`統計報表_${rp.u==='week'?'週':rp.u==='month'?'月':'年'}_${S(R.a)}_${S(R.b)}.csv`;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 /* ===== 查詢匯出 ===== */
 let qf={from:'',to:'',cust:'',part:'',type:'',car:'',st:'',kw:''},qs={k:'ship',dir:1},qAll=false;
-const QST={'':'全部',open:'進行中',done:'已出貨',late:'來不及',tight:'緩衝緊',miss:'缺安排運輸文件',void:'已作廢'};
-const qStatus=o=>o.void?'已作廢（'+o.void.reason+'）':isDone(o)?'已出貨':(o.ok?stTxt[o.state]:'來不及');
+const QST={'':'全部',open:'進行中',done:'已出貨',late:'來不及',tight:'緩衝緊',...(LITE?{nordy:'未填備齊日'}:{}),miss:'缺安排運輸文件',void:'已作廢'};
+const qStatus=o=>o.void?'已作廢（'+o.void.reason+'）':isDone(o)?'已出貨':(o.ok||LITE?stTxt[o.state||'none']:'來不及');
 /* 發貨單欄位：查詢表格與 Excel「發貨單」工作表共用 */
 const QCOL=[
 ['id','單號',o=>o.id,1],['cust','客戶',o=>o.cust,1],['ship','出貨日',o=>o.ship,1],['mode','運輸方式',o=>o.mode||''],['pack','出貨方式',o=>o.pack||''],['type','出貨類型',o=>T(o).nm,1],['car','業者',o=>carrierOf(o)?carrierOf(o).name:''],['qty','總數量',o=>+o.qty||0,1],['unit','單位',o=>qU(o),1],['parts','料號',o=>partsTxt(o),1],['item','品名',o=>(o.lines||[]).map(l=>l.name).filter(Boolean).join('、')],
@@ -1424,7 +1455,7 @@ const QCOL=[
 let qc=new Set(QCOL.filter(c=>c[3]).map(c=>c[0]));
 function qRows(){const pl=qf.st==='void'?voided:plan(),a=qf.from?D(qf.from):-Infinity,b=qf.to?D(qf.to):Infinity,kw=qf.kw.trim().toLowerCase();
 return pl.filter(o=>{const n=D(o.ship);if(n<a||n>b)return false;if(qf.cust&&o.cust!==qf.cust)return false;if(qf.part&&!hasPart(o,qf.part))return false;if(qf.type&&tpOf(o)!==qf.type)return false;if(qf.car&&o.carrier!==qf.car)return false;
-const dn=isDone(o);if(qf.st==='open'&&dn)return false;if(qf.st==='done'&&!dn)return false;if(qf.st==='late'&&(dn||o.state!=='late'))return false;if(qf.st==='tight'&&(dn||o.state!=='tight'))return false;if(qf.st==='miss'&&(dn||!blk(o).length))return false;
+const dn=isDone(o);if(qf.st==='open'&&dn)return false;if(qf.st==='done'&&!dn)return false;if(qf.st==='late'&&(dn||o.state!=='late'))return false;if(qf.st==='tight'&&(dn||o.state!=='tight'))return false;if(qf.st==='nordy'&&(dn||o.ok))return false;if(qf.st==='miss'&&(dn||!blk(o).length))return false;
 if(kw){const t=[o.id,o.cust,o.note,o.item,partsTxt(o),o.so,o.bookNo,o.vessel,o.voyage,o.cfsNo,o.flight,o.mawb,o.hawb,o.awb,o.dnNo,o.invNo,carrierTxt(o),...(o.ctrs||[]).map(c=>c.no)].join(' ').toLowerCase();if(!t.includes(kw))return false}return true})
 .sort((x,y)=>{const c=QCOL.find(c=>c[0]===qs.k)||QCOL[2],u=c[2](x),v=c[2](y);return (typeof u==='number'&&typeof v==='number'?u-v:String(u).localeCompare(String(v)))*qs.dir})}
 const qFilterTxt=()=>{const a=[];if(qf.from||qf.to)a.push('出貨日 '+(qf.from||'不限')+' ～ '+(qf.to||'不限'));if(qf.cust)a.push('客戶 '+qf.cust);if(qf.part)a.push('料號 '+qf.part);if(qf.type)a.push('出貨類型 '+TP[qf.type].nm);if(qf.car)a.push('業者 '+((carriers.find(c=>c.id===qf.car)||{}).name||''));if(qf.st)a.push('狀態 '+QST[qf.st]);if(qf.kw.trim())a.push('關鍵字 '+qf.kw.trim());return a.length?a.join('；'):'無（全部）'};
@@ -1433,16 +1464,16 @@ const custs=[...new Set(orders.map(o=>o.cust).filter(Boolean))].sort(),parts=[..
 const filt=`<div class="card"><b>查詢</b><div class="fm" style="margin-top:8px"><label>出貨日（起）<input type="date" data-qf="from" value="${esc(qf.from)}"></label><label>出貨日（迄）<input type="date" data-qf="to" value="${esc(qf.to)}"></label>${sel('cust','客戶',custs.map(c=>[c,c]))}${sel('part','料號',parts.map(c=>[c,c]))}${sel('type','出貨類型',Object.keys(TP).map(k=>[k,TP[k].nm]))}${sel('car','物流業者',carriers.map(c=>[c.id,c.name+'（'+(CKN[c.kind]||c.kind)+'）']))}<label>狀態<select data-qf="st">${Object.keys(QST).map(k=>`<option value="${k}" ${qf.st===k?'selected':''}>${QST[k]}</option>`).join('')}</select></label><label>關鍵字<input data-qf="kw" value="${esc(qf.kw)}" placeholder="單號、SO、櫃號、航班…"></label></div><div style="margin-top:8px"><button class="btn" id="qClr">清除條件</button></div><div class="lgl" style="margin-top:8px">顯示欄位</div><div class="qxcols">${QCOL.map(c=>`<label class="chip"><input type="checkbox" data-qc="${c[0]}" ${qc.has(c[0])?'checked':''}> ${c[1]}</label>`).join('')}</div></div>`;
 const sum=`<div class="qxsum"><b>查詢結果 ${rows.length} 張，合計 ${qTxt(rows.reduce((m,o)=>qAdd(m,qU(o),o.qty),{}))||0}</b><span class="lgl hlp">點欄位標題可排序</span><span style="flex:1"></span><button class="btn" id="qCsv" ${rows.length?'':'disabled'}>匯出查詢結果（CSV）</button></div>`;
 const tbl=`<div class="rptw qxw"><table class="rpt qxt"><thead><tr>${cols.map(c=>`<th data-qs="${c[0]}" class="${typeof c[2](rows[0]||orders[0]||{lines:[]})==='number'?'n':''}">${c[1]}${qs.k===c[0]?(qs.dir>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${rows.map(o=>`<tr>${cols.map(c=>{const v=c[2](o);return `<td class="${typeof v==='number'?'n':''}">${c[0]==='id'?`<span data-qgo="${esc(o.id)}" style="cursor:pointer;text-decoration:underline dotted">${esc(v)}</span>`:esc(v)}</td>`}).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}" class="lgl">沒有符合條件的發貨單</td></tr>`}</tbody></table></div>`;
-const exp=`<div class="card"><b>匯出全部資料（Excel）</b><div class="lgl hlp" style="margin:4px 0 8px">一個 Excel 檔，每張資料表一個工作表：發貨單、料號明細、關務、運輸紀錄、產線產出、儲區明細、儲區總覽、已出貨紀錄、客戶與收貨地點、物流業者、產線、修改紀錄、匯出資訊。</div><label style="font-size:13px;display:block;margin-bottom:8px"><input type="checkbox" id="qScope" ${qAll?'checked':''}> 只匯出符合目前查詢條件的發貨單（含其明細、關務、運輸紀錄、產出、儲區與修改紀錄；主檔一律全部匯出）</label><button class="btn p" id="qXlsx">匯出 Excel</button></div>`;
+const exp=`<div class="card"><b>匯出全部資料（Excel）</b><div class="lgl hlp" style="margin:4px 0 8px">一個 Excel 檔，每張資料表一個工作表：發貨單、料號明細、關務、運輸紀錄、${LITE?'':'產線產出、儲區明細、儲區總覽、已出貨紀錄、'}客戶與收貨地點、物流業者、${LITE?'':'產線、'}修改紀錄、匯出資訊。</div><label style="font-size:13px;display:block;margin-bottom:8px"><input type="checkbox" id="qScope" ${qAll?'checked':''}> 只匯出符合目前查詢條件的發貨單（含其明細、關務、運輸紀錄${LITE?'':'、產出、儲區'}與修改紀錄；主檔一律全部匯出）</label><button class="btn p" id="qXlsx">匯出 Excel</button></div>`;
 const bk=`<div class="card"><b>備份與還原</b><div class="lgl hlp" style="margin:4px 0 8px">備份檔（.json）包含系統全部資料與設定，可用來換電腦或在資料遺失時還原。目前不含貨櫃照片與關務附件檔案；還原時，若本機已有同一張單同一筆貨櫃的照片，會保留下來。</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn p" id="qBak">下載完整備份</button><label class="btn" style="display:inline-block">從備份檔還原…<input type="file" id="qRes" accept=".json,application/json" hidden></label></div></div>`;
 return `<div class="qx">${filt}${sum}${tbl}<div class="rpg2" style="margin-top:10px">${exp}${bk}</div><div style="margin-top:10px">${impView()}</div></div>`}
 const qCsvTxt=(head,rows)=>'\ufeff'+[head,...rows].map(r=>r.map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
 const qDl=(name,blob)=>{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)};
 function qExportCsv(){const rows=qRows(),cols=QCOL.filter(c=>qc.has(c[0]));qDl(`發貨單查詢結果_${todayS()}.csv`,new Blob([qCsvTxt(cols.map(c=>c[1]),rows.map(o=>cols.map(c=>c[2](o))))],{type:'text/csv;charset=utf-8'}))}
 function qSheets(scoped){const pl=plan(),os=scoped?qRows():pl,ids=new Set(os.map(o=>o.id)),inS=id=>!scoped||ids.has(id),SH=[];
-const add=(nm,head,rows)=>SH.push({nm,head,rows});
+const add=(nm,head,rows)=>{if(!LITE||!LITE_SHEET.includes(nm))SH.push({nm,head,rows})};
 add('發貨單',QCOL.map(c=>c[1]),os.map(o=>QCOL.map(c=>c[2](o))));
-add('料號明細',['單號','客戶','出貨日','料號','品名','數量','單位','產線','已產出數量'],os.flatMap(o=>(o.lines||[]).map(l=>[o.id,o.cust,o.ship,l.part,l.name||'',+l.qty||0,qU(o),l.line||'',prodOf(o.id,l.part)])));
+add('料號明細',['單號','客戶','出貨日','料號','品名','數量','單位',...(LITE?[]:['產線','已產出數量'])],os.flatMap(o=>(o.lines||[]).map(l=>[o.id,o.cust,o.ship,l.part,l.name||'',+l.qty||0,qU(o),...(LITE?[]:[l.line||'',prodOf(o.id,l.part)])])));
 add('OQC 檢驗紀錄',['單號','客戶','檢驗日','檢驗人','合格數量','不合格數量','單位','不合格原因','附件數','記錄時間'],oqcLog.filter(r=>inS(r.ord)).map(r=>{const o=orders.find(x=>x.id===r.ord);return [r.ord,o?o.cust:'',r.date,r.by,r.pass,r.fail,qU(o),r.reason,r.files.length,tzT(r.at,1)]}));
 add('關務',['單號','出貨類型','業者','訂艙編號','SO','SO取得日','截關日','開航日','船名','航次','地區掛號','報單號碼','放行日','進倉編號','航班','起飛日','航班取得日','MAWB','HAWB','AWB','出貨單號','箱數','毛重(kg)','材積(CBM)','發票號碼','發票日期','幣別','金額','貿易條件','Invoice備註','附件數'],os.map(o=>[o.id,T(o).nm,carrierOf(o)?carrierOf(o).name:'',o.bookNo||'',o.so||'',o.soAt||'',o.cutoff||'',o.etd||'',o.vessel||'',o.voyage||'',o.regCode?regLab(o.regCode):'',o.decNo||'',o.relDate||'',o.cfsNo||'',o.flight||'',o.fltDate||'',o.flightAt||'',o.mawb||'',o.hawb||'',o.awb||'',o.dnNo||'',o.boxes||'',o.gw||'',o.cbm||'',o.invNo||'',o.invDate||'',o.invCur||'',o.invAmt||'',o.invTerm||'',o.invNote||'',(o.files||[]).length]));
 add('運輸紀錄',['單號','出貨類型','序號','類別','櫃號／車號','櫃型','叫櫃日／派車日','到場日／交付日','領空櫃日','預計裝櫃日','交重櫃日','場外免費期','場內免費期','場外已用天數','場內已用天數','已完成','完成日','實際板數','備註','照片數'],os.flatMap(o=>(o.ctrs||[]).map((c,i)=>[o.id,T(o).nm,i+1,T(o).unit,c.no||'',isCtr(o)?(c.type||''):'',c.call||'',c.arr||'',...(isCtr(o)?(f=>[c.pick||'',c.load||'',c.gin||'',c.freeOut||'',c.freeIn||'',f.pk!=null&&f.oEnd!=null?f.oUsed:'',f.iUsed!=null?f.iUsed:''])(ftCalc(o,c)):['','','','','','','']),c.done?'是':'否',c.doneAt||'',c.done?(+c.n||0):'',c.dnote||'',(c.photos||[]).length])));
@@ -1463,7 +1494,7 @@ const wb=XLSX.utils.book_new();SH.forEach(s=>{const ws=XLSX.utils.aoa_to_sheet([
 XLSX.writeFile(wb,`出貨排程系統_${tag}_${todayS()}.xlsx`)}
 const BK_KEYS=['orders','prodLog','cap','zones','P','shipped','customers','vessels','invoices','prodLines','lcap','carriers','impLog','voided','oqcLog'];
 function qBackupObj(){const data={orders,prodLog,cap,zones,P,shipped,customers,vessels,invoices,prodLines,lcap,carriers,impLog,voided,oqcLog},d=JSON.parse(JSON.stringify(data));d.orders.forEach(o=>(o.ctrs||[]).forEach(c=>{c.photos=[]}));
-return{app:'shipdash',ver:1,at:new Date().toISOString(),photos:false,attachments:false,counts:{發貨單:d.orders.length,產線產出:d.prodLog.length,客戶:d.customers.length,物流業者:d.carriers.length,產線:d.prodLines.length},data:d}}
+return{app:'shipdash',ver:1,at:new Date().toISOString(),photos:false,attachments:false,counts:{發貨單:d.orders.length,...(LITE?{}:{產線產出:d.prodLog.length}),客戶:d.customers.length,物流業者:d.carriers.length,...(LITE?{}:{產線:d.prodLines.length})},data:d}}
 function qBackup(name){const b=qBackupObj();qDl(name||`出貨排程系統_備份_${todayS()}.json`,new Blob([JSON.stringify(b)],{type:'application/json'}))}
 function qRestore(file){const rd=new FileReader();rd.onload=async()=>{let b;try{b=JSON.parse(rd.result)}catch(e){toast('無法讀取：這不是有效的備份檔');return}
 if(!b||b.app!=='shipdash'||!b.data||!Array.isArray(b.data.orders)){toast('無法還原：這不是本系統的備份檔');return}
@@ -1510,6 +1541,7 @@ const IMP_T={
 order:{nm:'發貨單',sheets:{'發貨單':['單號','客戶','出貨日','運輸方式','出貨方式','收貨地點','備註','料號','品名','數量','產線']}},
 prod:{nm:'產線產出',sheets:{'產線產出':['日期','產線','料號','單號','數量']}},
 master:{nm:'主檔',sheets:{'客戶':['簡寫','全名','統編／客戶編號','聯絡人','電話','Email'],'收貨地點':['客戶簡寫','地點名稱','運輸方式','地址','要求標籤','出貨要求備註'],'物流業者':['名稱','類別','聯絡人','電話']}}};
+if(LITE){delete IMP_T.prod;IMP_T.order.sheets['發貨單']=['單號','客戶','出貨日','備齊日','運輸方式','出貨方式','收貨地點','備註','料號','品名','數量']}
 const IMP_REQ={'單號':1,'客戶':1,'出貨日':1,'運輸方式':1,'出貨方式':1,'料號':1,'數量':1,'產線':1,'日期':1,'簡寫':1,'客戶簡寫':1,'地點名稱':1,'名稱':1,'類別':1};
 function impTemplate(k){const t=IMP_T[k],wb=XLSX.utils.book_new();Object.entries(t.sheets).forEach(([nm,hd])=>{const ws=XLSX.utils.aoa_to_sheet([hd]);ws['!cols']=hd.map(x=>({wch:Math.max(10,x.length*2+4)}));XLSX.utils.book_append_sheet(wb,ws,nm)});
 const lines=prodLines.filter(l=>!l.off).map(l=>l.code+'（'+((l.parts||[]).join('、')||'未設定料號')+'）').join('；')||'尚無產線';
@@ -1517,39 +1549,39 @@ const help=[['欄位','說明'],...Object.entries(t.sheets).flatMap(([nm,hd])=>h
 help.push([],['注意','資料從第 2 列開始填寫，第 1 列標題不要修改。只要有一筆錯誤，整批都不會匯入。']);
 if(k==='order')help.push(['範例','同一張發貨單有 2 個料號時，寫 2 列，單號相同；客戶、出貨日、運輸方式、出貨方式、收貨地點、備註要一致。']);
 const hs=XLSX.utils.aoa_to_sheet(help);hs['!cols']=[{wch:28},{wch:90}];XLSX.utils.book_append_sheet(wb,hs,'填寫說明');XLSX.writeFile(wb,`匯入範本_${t.nm}.xlsx`)}
-function impHelp(x,lines){return({'單號':'不可和系統內已有的單號重複','客戶':'必須是「客戶維護」裡已建立的簡寫或全名','出貨日':'日期，例如 2026-12-28','日期':'日期，例如 2026-12-28','運輸方式':'海運、空運、快遞、陸運','出貨方式':'海運：整櫃、併櫃；空運：整板、散箱；快遞：散箱；陸運：整車、散貨','收貨地點':'可空白；填寫時必須是該客戶已建立的收貨地點名稱','數量':'正整數。單位依出貨方式：整櫃、併櫃、整板、整車＝板；空運散箱、快遞散箱＝箱；陸運散貨＝件（舊範本的「板數」欄也可以）','產線':'必須是啟用中、而且能生產該料號的產線。目前：'+lines,'料號':'產出的料號必須在該發貨單的明細裡','簡寫':'不可和已有客戶重複','客戶簡寫':'系統內已有，或同一個檔案「客戶」工作表裡的客戶','地點名稱':'同一客戶的地點名稱不可重複','要求標籤':'可空白；多個用「、」分隔，可用：'+TAGS.join('、'),'名稱':'不可和已有業者重複','類別':'承攬業者、快遞業者、陸運業者'})[x]||'可空白'}
+function impHelp(x,lines){return({'單號':'不可和系統內已有的單號重複','客戶':'必須是「客戶維護」裡已建立的簡寫或全名','出貨日':'日期，例如 2026-12-28','備齊日':'可空白；貨物預計全部備齊的日期，例如 2026-12-25','日期':'日期，例如 2026-12-28','運輸方式':'海運、空運、快遞、陸運','出貨方式':'海運：整櫃、併櫃；空運：整板、散箱；快遞：散箱；陸運：整車、散貨','收貨地點':'可空白；填寫時必須是該客戶已建立的收貨地點名稱','數量':'正整數。單位依出貨方式：整櫃、併櫃、整板、整車＝板；空運散箱、快遞散箱＝箱；陸運散貨＝件（舊範本的「板數」欄也可以）','產線':'必須是啟用中、而且能生產該料號的產線。目前：'+lines,'料號':LITE?'同一張發貨單的料號不可重複':'產出的料號必須在該發貨單的明細裡','簡寫':'不可和已有客戶重複','客戶簡寫':'系統內已有，或同一個檔案「客戶」工作表裡的客戶','地點名稱':'同一客戶的地點名稱不可重複','要求標籤':'可空白；多個用「、」分隔，可用：'+TAGS.join('、'),'名稱':'不可和已有業者重複','類別':'承攬業者、快遞業者、陸運業者'})[x]||'可空白'}
 const impDate=v=>{if(typeof v==='number'&&v>20000&&v<80000)return S(Math.floor(v)-25569);if(v instanceof Date&&!isNaN(v))return S(Math.floor((v.getTime()-v.getTimezoneOffset()*6e4)/864e5));const m=/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(String(v||'').trim());if(!m)return null;const t=`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;return S(D(t))===t?t:null};
 const impInt=v=>{const s=String(v==null?'':v).trim();return /^\d+(\.0+)?$/.test(s)&&+s>=1?Math.floor(+s):null};
 const impTxt=v=>String(v==null?'':v).trim();
 async function impRead(file){imp={file:file.name,kind:'',errs:[],warns:[],rows:[],summary:'',apply:null};
 if(!/\.xlsx$/i.test(file.name)){imp.errs.push(['—','—','—','只接受 .xlsx 檔；含巨集的 .xlsm 與其他格式不支援']);render();return}
 let wb;try{wb=XLSX.read(new Uint8Array(await file.arrayBuffer()),{type:'array'})}catch(e){imp.errs.push(['—','—','—','無法讀取這個檔案：'+e.message]);render();return}
-const names=wb.SheetNames,kind=names.includes('發貨單')?'order':names.includes('產線產出')?'prod':(names.includes('客戶')||names.includes('物流業者')||names.includes('收貨地點'))?'master':'';
-if(!kind){imp.errs.push(['—','—','—','找不到範本的工作表（發貨單、產線產出，或客戶／收貨地點／物流業者），請使用下載的範本']);render();return}
+const names=wb.SheetNames,kind=names.includes('發貨單')?'order':!LITE&&names.includes('產線產出')?'prod':(names.includes('客戶')||names.includes('物流業者')||names.includes('收貨地點'))?'master':'';
+if(!kind){imp.errs.push(['—','—','—','找不到範本的工作表（發貨單'+(LITE?'':'、產線產出')+'，或客戶／收貨地點／物流業者），請使用下載的範本']);render();return}
 imp.kind=kind;const data={};
 for(const [nm,hd] of Object.entries(IMP_T[kind].sheets)){if(!names.includes(nm))continue;const a=XLSX.utils.sheet_to_json(wb.Sheets[nm],{header:1,raw:true,defval:''}),head=(a[0]||[]).map(impTxt).map(x=>x==='板數'?'數量':x);
-const miss=hd.filter(x=>!head.includes(x));if(miss.length){imp.errs.push([nm,1,miss.join('、'),'標題列缺少欄位，請使用下載的範本']);continue}
+const miss=hd.filter(x=>x!=='備齊日'&&!head.includes(x));if(miss.length){imp.errs.push([nm,1,miss.join('、'),'標題列缺少欄位，請使用下載的範本']);continue}
 data[nm]=a.slice(1).map((r,i)=>({_r:i+2,...Object.fromEntries(hd.map(x=>[x,r[head.indexOf(x)]]))})).filter(r=>hd.some(x=>impTxt(r[x])!==''))}
 if(!imp.errs.length)({order:impOrder,prod:impProd,master:impMaster})[kind](data);render()}
 function impOrder(data){const rows=data['發貨單']||[],E=(r,f,m)=>imp.errs.push(['發貨單',r._r,f,m]),G=new Map();
 if(!rows.length){imp.errs.push(['發貨單','—','—','沒有任何資料列']);return}
 rows.forEach(r=>{const id=impTxt(r['單號']);if(!id){E(r,'單號','必填');return}if(!G.has(id))G.set(id,[]);G.get(id).push(r)});
-const out=[];G.forEach((rs,id)=>{const r0=rs[0],hd=['客戶','出貨日','運輸方式','出貨方式','收貨地點','備註'];
-rs.slice(1).forEach(r=>hd.forEach(f=>{if(impTxt(r[f])&&impTxt(r[f])!==impTxt(r0[f])&&!(f==='出貨日'&&impDate(r[f])===impDate(r0[f])))E(r,f,`同一張單（${id}）的${f}不一致`)}));
+const out=[];G.forEach((rs,id)=>{const r0=rs[0],hd=['客戶','出貨日',...(LITE?['備齊日']:[]),'運輸方式','出貨方式','收貨地點','備註'];
+rs.slice(1).forEach(r=>hd.forEach(f=>{if(impTxt(r[f])&&impTxt(r[f])!==impTxt(r0[f])&&!((f==='出貨日'||f==='備齊日')&&impDate(r[f])===impDate(r0[f])))E(r,f,`同一張單（${id}）的${f}不一致`)}));
 if(orders.some(o=>o.id===id)||voided.some(o=>o.id===id))E(r0,'單號',`單號 ${id} 已存在${voided.some(o=>o.id===id)?'（已作廢）':''}，不匯入`);
 const c=custOf(impTxt(r0['客戶']));if(!impTxt(r0['客戶']))E(r0,'客戶','必填');else if(!c)E(r0,'客戶',`客戶「${impTxt(r0['客戶'])}」尚未建立主檔`);
-const ship=impDate(r0['出貨日']);if(!ship)E(r0,'出貨日','日期格式不正確');
+const ship=impDate(r0['出貨日']);if(!ship)E(r0,'出貨日','日期格式不正確');const rdy=LITE&&impTxt(r0['備齊日'])?impDate(r0['備齊日']):'';if(rdy===null)E(r0,'備齊日','日期格式不正確');
 const md=impTxt(r0['運輸方式']),pk=impTxt(r0['出貨方式']);if(!MODES.includes(md))E(r0,'運輸方式','必須是：'+MODES.join('、'));else if(!PACKS[md].includes(pk))E(r0,'出貨方式',`${md}只能選：${PACKS[md].join('、')}`);
 let dest='';const dn=impTxt(r0['收貨地點']);if(dn&&c){const d=c.dests.find(x=>x.name===dn);if(!d)E(r0,'收貨地點',`客戶「${c.abbr}」沒有這個收貨地點`);else dest=d.id}
 const seen=new Set(),lines=[];rs.forEach(r=>{const part=impTxt(r['料號']),q=impInt(r['數量']),ln=impTxt(r['產線']);
 if(!part)E(r,'料號','必填');else if(seen.has(part.toLowerCase()))E(r,'料號',`同一張單的料號 ${part} 重複`);seen.add(part.toLowerCase());
 if(q===null)E(r,'數量','必須是正整數');
-const L=prodLines.find(x=>x.code===ln);if(!ln)E(r,'產線','必填');else if(!L||L.off)E(r,'產線',`產線「${ln}」不存在或已停用`);else if(part&&!canMake(L,part))E(r,'產線',`產線 ${ln} 不能生產 ${part}（請先到「產線維護」設定）`);
+if(!LITE){const L=prodLines.find(x=>x.code===ln);if(!ln)E(r,'產線','必填');else if(!L||L.off)E(r,'產線',`產線「${ln}」不存在或已停用`);else if(part&&!canMake(L,part))E(r,'產線',`產線 ${ln} 不能生產 ${part}（請先到「產線維護」設定）`)}
 lines.push({id:uid(),part,name:impTxt(r['品名']),qty:q||0,line:ln})});
-out.push({id,cust:c?c.abbr:impTxt(r0['客戶']),ship,mode:md,pack:pk,dest,note:impTxt(r0['備註']),lines})});
+out.push({id,cust:c?c.abbr:impTxt(r0['客戶']),ship,rdy:rdy||'',mode:md,pack:pk,dest,note:impTxt(r0['備註']),lines})});
 const nl=out.reduce((s,o)=>s+o.lines.length,0),tq=out.reduce((s,o)=>s+o.lines.reduce((t,l)=>t+l.qty,0),0);
-imp.summary=`發貨單 ${out.length} 張、料號明細 ${nl} 筆、合計 ${qTxt(out.reduce((m,o)=>qAdd(m,qU(o),o.lines.reduce((t,l)=>t+l.qty,0)),{}))||0}`;imp.rows=[['單號','客戶','出貨日','出貨類型','料號明細','數量'],...out.map(o=>[o.id,o.cust,o.ship||'',MODES.includes(o.mode)&&PACKS[o.mode].includes(o.pack)?TP[tpKey(o.mode,o.pack)].nm:'',o.lines.map(l=>`${l.part} ${l.qty}${qU(o)}（${l.line}）`).join('、'),o.lines.reduce((t,l)=>t+l.qty,0)+' '+qU(o)])];
-imp.apply=()=>{out.forEach(x=>{const o={id:x.id,cust:x.cust,item:'',qty:0,ship:x.ship,line:'',part:'',mode:x.mode,pack:x.pack,carrier:'',bookNo:'',cfsNo:'',flight:'',flightAt:'',mawb:'',hawb:'',awb:'',dnNo:'',boxes:'',gw:'',cbm:'',note:x.note,dest:x.dest,lines:x.lines,so:'',ctrs:[],log:[],vid:'',inv:'',cutoff:'',files:[],vessel:'',voyage:'',invNo:'',invDate:'',invCur:'',invAmt:'',invTerm:'',invNote:'',nct:1};syncOrder(o);lg(o,'批次匯入建立（'+imp.file+'）');orders.push(o);if(P.autoProd)autoProd(o)});return imp.summary}}
+imp.summary=`發貨單 ${out.length} 張、料號明細 ${nl} 筆、合計 ${qTxt(out.reduce((m,o)=>qAdd(m,qU(o),o.lines.reduce((t,l)=>t+l.qty,0)),{}))||0}`;imp.rows=[['單號','客戶','出貨日',...(LITE?['備齊日']:[]),'出貨類型','料號明細','數量'],...out.map(o=>[o.id,o.cust,o.ship||'',...(LITE?[o.rdy||'未填']:[]),MODES.includes(o.mode)&&PACKS[o.mode].includes(o.pack)?TP[tpKey(o.mode,o.pack)].nm:'',o.lines.map(l=>`${l.part} ${l.qty}${qU(o)}${LITE?'':'（'+l.line+'）'}`).join('、'),o.lines.reduce((t,l)=>t+l.qty,0)+' '+qU(o)])];
+imp.apply=()=>{out.forEach(x=>{const o={id:x.id,cust:x.cust,item:'',qty:0,ship:x.ship,rdy:x.rdy,line:'',part:'',mode:x.mode,pack:x.pack,carrier:'',bookNo:'',cfsNo:'',flight:'',flightAt:'',mawb:'',hawb:'',awb:'',dnNo:'',boxes:'',gw:'',cbm:'',note:x.note,dest:x.dest,lines:x.lines,so:'',ctrs:[],log:[],vid:'',inv:'',cutoff:'',files:[],vessel:'',voyage:'',invNo:'',invDate:'',invCur:'',invAmt:'',invTerm:'',invNote:'',nct:1};syncOrder(o);lg(o,'批次匯入建立（'+imp.file+'）');orders.push(o);if(P.autoProd)autoProd(o)});return imp.summary}}
 function impProd(data){const rows=data['產線產出']||[],E=(r,f,m)=>imp.errs.push(['產線產出',r._r,f,m]),out=[];
 if(!rows.length){imp.errs.push(['產線產出','—','—','沒有任何資料列']);return}
 const add=new Map();rows.forEach(r=>{const dt=impDate(r['日期']),ln=impTxt(r['產線']),part=impTxt(r['料號']),oid=impTxt(r['單號']),q=impInt(r['數量']),o=orders.find(x=>x.id===oid);
@@ -1583,7 +1615,7 @@ function impView(){const tpl=Object.keys(IMP_T).map(k=>`<button class="btn" data
 let body='';if(imp){const er=imp.errs,wn=imp.warns,tb=(hd,rows)=>rpTable(hd.map((t,i)=>({t,f:r=>esc(r[i])})),rows);
 body=`<div class="card" style="margin-top:8px"><b>檢查結果｜${esc(imp.file)}${imp.kind?'（'+IMP_T[imp.kind].nm+'）':''}</b><div style="margin-top:6px">${er.length?`<b style="color:var(--ship)">有 ${er.length} 項錯誤，整批都不會匯入。請修正 Excel 後重新上傳。</b>`:`<b>可以匯入：${esc(imp.summary)}</b>`}${wn.length?`<div class="lgl">另有 ${wn.length} 項警告（不影響匯入，請確認）</div>`:''}</div>${er.length?tb(['工作表','列','欄位','問題'],er):''}${wn.length?tb(['工作表','列','欄位','警告'],wn):''}${!er.length&&imp.rows.length>1?`<div class="lgl" style="margin-top:8px">將匯入的資料</div>`+tb(imp.rows[0],imp.rows.slice(1)):''}<div style="display:flex;gap:6px;margin-top:8px"><button class="btn p" id="impGo" ${er.length||!imp.apply?'disabled':''}>確認匯入</button><button class="btn" id="impNo">取消</button></div></div>`}
 const log=impLog.length?rpTable([{t:'時間',f:x=>esc(tzT(x.t,1))},{t:'類別',f:x=>esc(x.kind)},{t:'檔案',f:x=>esc(x.file)},{t:'內容',f:x=>esc(x.msg)},{t:'警告',n:1,f:x=>x.warns}],impLog.slice(0,20)):'<div class="lgl">尚無匯入紀錄</div>';
-return `<div class="card"><b>批次匯入（Excel）</b><div class="lgl hlp" style="margin:4px 0 8px">先下載範本填寫，上傳後系統會逐列檢查；全部正確才能匯入，而且整批一起寫入。單號、客戶簡寫、業者名稱已存在的資料一律視為錯誤，不會覆蓋。建議匯入順序：主檔 → 發貨單 → 產線產出。</div><div style="display:flex;gap:6px;flex-wrap:wrap">${tpl}<label class="btn p" style="display:inline-block">上傳 Excel 檢查…<input type="file" id="impFile" accept=".xlsx" hidden></label></div>${body}<b style="display:block;margin:12px 0 0;font-size:13px">匯入紀錄（最近 20 次）</b>${log}</div>`}
+return `<div class="card"><b>批次匯入（Excel）</b><div class="lgl hlp" style="margin:4px 0 8px">先下載範本填寫，上傳後系統會逐列檢查；全部正確才能匯入，而且整批一起寫入。單號、客戶簡寫、業者名稱已存在的資料一律視為錯誤，不會覆蓋。建議匯入順序：主檔 → 發貨單${LITE?'':' → 產線產出'}。</div><div style="display:flex;gap:6px;flex-wrap:wrap">${tpl}<label class="btn p" style="display:inline-block">上傳 Excel 檢查…<input type="file" id="impFile" accept=".xlsx" hidden></label></div>${body}<b style="display:block;margin:12px 0 0;font-size:13px">匯入紀錄（最近 20 次）</b>${log}</div>`}
 
 /* 舊的 askBox 已改用 ask()（系統提醒小視窗） */
 /* ===== 行事曆頁：運輸方式／出貨方式篩選（只用在行事曆頁；不儲存，每次開啟回到「全部」） ===== */
@@ -1594,7 +1626,7 @@ function calLab(){if(!calM.mode)return{so:'SO／航班',call:'叫櫃／派車',s
 const gvc=k=>gv(k)&&!((k==='so'||k==='sogot')&&tab==='cal'&&!calLab().soOn);
 function fbar(cal){const s=(k,t)=>`<select data-f="${k}"><option value="">${t}：全部</option>${uq(k).map(v=>`<option ${flt[k]===v?'selected':''} value="${esc(v)}">${esc(v)}</option>`).join('')}</select>`;
 const cm=cal?`<select data-cm aria-label="運輸方式"><option value="">運輸方式：全部</option>${MODES.map(m=>`<option ${calM.mode===m?'selected':''} value="${m}">${m}</option>`).join('')}</select>${calM.mode?`<select data-cpk aria-label="出貨方式"><option value="">出貨方式：全部</option>${PACKS[calM.mode].map(p=>`<option ${calM.pack===p?'selected':''} value="${p}">${p}</option>`).join('')}</select>`:''}`:'';
-return `<div class="card fb">${cm}${s('line','產線')}${s('part','料號')}${s('cust','客戶')}</div>`}
+return `<div class="card fb">${cm}${LITE?'':s('line','產線')}${s('part','料號')}${s('cust','客戶')}</div>`}
 function calView(pl){const ids=new Set(pl.map(o=>o.id)),fa=flt.line||flt.part||flt.cust||calM.mode,actC=n=>calM.mode?qTxt(prodLog.filter(e=>match(e)&&D(e.date)===n&&e.ord&&ids.has(e.ord)).reduce((m,e)=>qAdd(m,qUid(e.ord),e.qty),{})):act(n);
 const first=D(`${view.y}-${String(view.m).padStart(2,'0')}-01`),lead=dow(first);
 const nxt=view.m===12?D(`${view.y+1}-01-01`):D(`${view.y}-${String(view.m+1).padStart(2,'0')}-01`);
@@ -1610,8 +1642,9 @@ function dayInfo(pl){const f=pl.filter(o=>o.shipN===sel),s=pl.filter(o=>o.ok&&!o
 return `<div class="card dp cp-day" data-ks="day"><b>${S(sel)}　當日出貨資訊</b><div class="lgl hlp">點選單號，流程圖會切換到該單</div>${dayPanel(f,s,c)}</div>`}
 function calPage(pl,nav){return `<div class="cp"><div class="cp-l"><div><b class="cph">行事曆</b>${nav}${calView(pl)}</div><div><b class="cph">甘特圖</b><div class="lgl hlp" style="margin-bottom:4px">點選某一列，流程圖會切換到該單</div>${ganttView(pl)}</div></div><div class="cp-r"><div><b class="cph">流程圖</b>${flView()}</div>${dayInfo(pl)}</div></div>`}
 /* ===== 甘特圖／行事曆顯示項目（設定頁勾選） ===== */
-const GVG=[['產線',[['prod','生產']]],['品保',[['oqc','OQC 檢驗']]],['倉儲',[['post','包裝／封膜']]],['關務',[['so','建議 SO／航班'],['sogot','已取得 SO／航班'],['blk','關務受阻']]],['運輸／出貨',[['call','建議叫櫃／派車'],['tr','已安排運輸'],['ship','出貨']]]];
-const gv=k=>!(P.gv&&P.gv[k]===false);
+const GVG_ALL=[['產線',[['prod','生產']]],['品保',[['oqc','OQC 檢驗']]],['倉儲',[['post','包裝／封膜']]],['關務',[['so','建議 SO／航班'],['sogot','已取得 SO／航班'],['blk','關務受阻']]],['運輸／出貨',[['call','建議叫櫃／派車'],['tr','已安排運輸'],['ship','出貨']]]];
+const GVG=LITE?GVG_ALL.filter(g=>!LITE_GV.includes(g[1][0][0])):GVG_ALL;
+const gv=k=>!(LITE&&LITE_GV.includes(k))&&!(P.gv&&P.gv[k]===false);
 function ganttView(pl){
 const W=20,first=D(`${view.y}-${String(view.m).padStart(2,'0')}-01`),nx=view.m===12?D(`${view.y+1}-01-01`):D(`${view.y}-${String(view.m+1).padStart(2,'0')}-01`),days=nx-first,tw=days*W;
 const pc=v=>(v/days*100).toFixed(4)+'%',x=n=>pc(n-first),gts=`flex:1 1 auto;min-width:${tw}px`,seg=(a,b,c,tt)=>{const l=Math.max(a,first),r=Math.min(b,nx-1);return r<l?'':`<div class="bar ${c}" ${tt?`title="${esc(tt)}"`:''} style="left:${x(l)};width:${pc(r-l+1)}"></div>`};
@@ -1641,7 +1674,7 @@ const voidCards=()=>voided.length?voided.map(o=>`<div class="oc"><div class="h">
 
 /* ===== 設定頁：小倉啟用、讀取／修改功能、連線設定 ===== */
 /* ===== 提醒通知：總開關＋四個項目（存在 P.rem）；今日提醒每天第一次開啟時跳出，每台裝置各自記住日期 ===== */
-const REMK=[['cut','截關前一天','截關日是明天或今天、還沒出貨的海運單'],['ft','場外 Freetime 到期','今天或明天到期，或已經超期、還沒交重櫃的貨櫃'],['oqc','OQC 逾期','已超過 OQC 預設天數、還沒全部合格的單'],['prod','產出完成','發貨單的所有料號都完成產出時，立刻跳出提示']];
+const REMK_ALL=[['cut','截關前一天','截關日是明天或今天、還沒出貨的海運單'],['ft','場外 Freetime 到期','今天或明天到期，或已經超期、還沒交重櫃的貨櫃'],['oqc','OQC 逾期','已超過 OQC 預設天數、還沒全部合格的單'],['prod','產出完成','發貨單的所有料號都完成產出時，立刻跳出提示']],REMK=LITE?REMK_ALL.filter(x=>!['oqc','prod'].includes(x[0])):REMK_ALL;
 const tzNm=()=>{const z=TZS.find(x=>x[0]===sysTz());return z[0]==='UTC'?z[1]+' UTC':z[1]+' '+tzOff(z[0])};
 const tzClk=()=>{const t=tzT(new Date().toISOString().slice(0,19)+'Z');return t+'（星期'+'日一二三四五六'[dow(D(t.slice(0,10)))]+'）'};
 setInterval(()=>{const c=document.getElementById('tzClk');if(c){const t=tzClk();if(c.textContent!==t)c.textContent=t}},1000);
@@ -1651,7 +1684,7 @@ const REMD='shipdash_rem_day';
 function remItems(){const m=remS(),g=[],d5=x=>S(x).slice(5);if(!m.on)return g;const act=orders.filter(o=>!isDone(o));
 if(m.cut)g.push(['截關日',act.filter(o=>o.mode==='海運'&&o.cutoff).map(o=>[o,D(o.cutoff)]).filter(x=>x[1]-TODAY===0||x[1]-TODAY===1).sort((a,b)=>a[1]-b[1]).map(([o,c])=>[o,`${c===TODAY?'今天':'明天'}截關（${d5(c)}）${blk(o).length?'，尚缺 '+blk(o).join('、'):''}`,c===TODAY])]);
 if(m.ft)g.push(['場外 Freetime',act.filter(o=>tpOf(o)==='fcl').flatMap(o=>(o.ctrs||[]).flatMap((c,i)=>ftCalc(o,c).gi!==null?[]:ftAlerts(o,c,i).filter(a=>a[2]==='場外到期'||a[2]==='場外超期').map(a=>[o,a[1],a[0]==='bad'])))]);
-if(m.oqc)g.push(['OQC 逾期',plan().filter(o=>o.oqcOver&&!isDone(o)).map(o=>[o,`已逾預設天數 ${o.oqcOver} 天，尚待合格 ${Math.max(0,o.qty-oqcPass(o.id))} ${qU(o)}`,true])]);
+if(m.oqc&&!LITE)g.push(['OQC 逾期',plan().filter(o=>o.oqcOver&&!isDone(o)).map(o=>[o,`已逾預設天數 ${o.oqcOver} 天，尚待合格 ${Math.max(0,o.qty-oqcPass(o.id))} ${qU(o)}`,true])]);
 return g.filter(x=>x[1].length)}
 function remGo(id){const o=orders.find(x=>x.id===id);if(!o)return;Object.keys(flt).forEach(k=>flt[k]='');calM.mode='';calM.pack='';kForm=null;kDirty=false;flSel=id;flNode=null;fnew=false;tab='cal';sel=D(o.ship);view={y:+o.ship.slice(0,4),m:+o.ship.slice(5,7)};render();const f=document.getElementById('flOrd');if(f)f.scrollIntoView({block:'start'})}
 function remShow(g){const w=document.createElement('div'),prev=document.activeElement,n=g.reduce((a,x)=>a+x[1].length,0);w.className='mo akw';w.setAttribute('data-remo','');
@@ -1665,7 +1698,7 @@ w.querySelectorAll('[data-remg]').forEach(b=>b.onclick=()=>{fin();remGo(b.datase
 function remDaily(){if(!remS().on||kDirty||document.querySelector('.mo'))return;const d=S(dayNow());try{if(localStorage.getItem(REMD)===d)return}catch(e){}refreshToday();const g=remItems();if(!g.length)return;try{localStorage.setItem(REMD,d)}catch(e){}remShow(g)}
 /* 產出完成：每次畫面更新時和上一次比對，由未完成變成完成才提示 */
 let remPd=null;
-function remProd(){const now=new Map(orders.map(o=>[o.id,(o.lines||[]).length>0&&o.lines.every(l=>+l.qty>0&&prodOf(o.id,l.part)>=+l.qty)])),was=remPd;remPd=now;if(!was||!remS().on||!remS().prod)return;const n=orders.filter(o=>now.get(o.id)&&was.get(o.id)===false);if(n.length)toast('產出完成，可以進行 OQC：\n'+n.slice(0,5).map(o=>`${o.id}｜${o.cust}｜${o.qty} ${qU(o)}`).join('\n')+(n.length>5?`\n等共 ${n.length} 張`:''))}
+function remProd(){if(LITE)return;const now=new Map(orders.map(o=>[o.id,(o.lines||[]).length>0&&o.lines.every(l=>+l.qty>0&&prodOf(o.id,l.part)>=+l.qty)])),was=remPd;remPd=now;if(!was||!remS().on||!remS().prod)return;const n=orders.filter(o=>now.get(o.id)&&was.get(o.id)===false);if(n.length)toast('產出完成，可以進行 OQC：\n'+n.slice(0,5).map(o=>`${o.id}｜${o.cust}｜${o.qty} ${qU(o)}`).join('\n')+(n.length>5?`\n等共 ${n.length} 張`:''))}
 function remCard(){const m=remS();return svS('提醒通知',svSw('remOn','啟用提醒通知',m.on,{a:'data-rem="on"',h:'每天第一次開啟網頁時跳出「今日提醒」；網頁關閉時不會提醒。關閉只是不通知，畫面上的警示與卡控仍然有效'})+REMK.map(([k,t,h],i)=>svSw('rem_'+k,t,m[k],{a:`data-rem="${k}"`,h,c:i===REMK.length-1?'sub end':'sub',off:!m.on})).join('')+`<div style="margin-top:8px"><button class="btn" id="remNow" ${m.on?'':'disabled'}>查看今日提醒</button></div>`)}
 const aiS=()=>{if(!P.ai)P.ai={on:true,read:true,write:false};return P.ai};
 function aiApply(){if(!AI.card)return;if(!aiS().on){if(AI.ctl)AI.ctl.abort();AI.busy=false;AI.ctl=null;AI.tm.forEach(clearTimeout);AI.tm=[];aiMode('alert')}else{aiMode('idle');aiPing()}}
@@ -1682,28 +1715,28 @@ function hlpCard(){const on=thGet().help!==false;return svS('詳細說明',svSw(
 function thSet(k,v){const t=thGet();t[k]=v;try{localStorage.setItem(THK,JSON.stringify(t))}catch(e){}thApply();render()}
 function thCard(){const t=thGet(),m=['light','dark'].includes(t.mode)?t.mode:'auto',p=['mobile','peach'].includes(t.pal)?t.pal:'warm',B=(k,v,l,c)=>`<button class="btn ${c===v?'p':''}" data-th${k}="${v}">${l}</button>`,
 S=(v,col,l,c)=>`<button class="btn" data-thp="${v}" aria-pressed="${c===v}" style="display:inline-flex;align-items:center;gap:6px${c===v?';outline:2px solid var(--chk,#1565C0);outline-offset:-1px':''}"><span aria-hidden="true" style="width:14px;height:14px;border-radius:4px;background:${col};border:1px solid #9aa1a6;flex:none"></span>${l}${c===v?'<span style="color:var(--chk,#1565C0);font-weight:700">✓</span>':''}</button>`;
-return svS('外觀',`<div class="r" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="min-width:64px">模式</span>${B('m','auto','自動',m)}${B('m','light','淺色',m)}${B('m','dark','深色',m)}</div><div class="r" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="min-width:64px">淺色配色</span>${S('warm','#f6f5f2','米灰',p)}${S('mobile','#E3F2FD','冷灰',p)}${S('peach','#FA9A85','蜜桃',p)}</div><div class="lgl hlp" style="margin-top:6px">選了立刻套用。只記在這台裝置，不影響其他裝置，也不會被備份或還原蓋掉。米灰是原本的配色，冷灰與手機版相同，蜜桃是米白背景配蜜桃粉；淺色配色只在淺色時套用，深色只有一種；生產、OQC、SO、叫櫃、出貨等狀態顏色不會改變。</div>`,SVD)}
+return svS('外觀',`<div class="r" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="min-width:64px">模式</span>${B('m','auto','自動',m)}${B('m','light','淺色',m)}${B('m','dark','深色',m)}</div><div class="r" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span style="min-width:64px">淺色配色</span>${S('warm','#f6f5f2','米灰',p)}${S('mobile','#E3F2FD','冷灰',p)}${S('peach','#FA9A85','蜜桃',p)}</div><div class="lgl hlp" style="margin-top:6px">選了立刻套用。只記在這台裝置，不影響其他裝置，也不會被備份或還原蓋掉。米灰是原本的配色，冷灰與手機版相同，蜜桃是米白背景配蜜桃粉；淺色配色只在淺色時套用，深色只有一種；${LITE?'':'生產、OQC、'}SO、叫櫃、出貨等狀態顏色不會改變。</div>`,SVD)}
 let svG='gen';
-const SVG=[['gen','一般'],['prod','生產與檢驗'],['cus','關務與貨櫃'],['view','顯示與提醒'],['ai','小倉助理']];
+const SVG=[['gen','一般'],['prod',LITE?'排程':'生產與檢驗'],['cus','關務與貨櫃'],['view','顯示與提醒'],['ai','小倉助理']];
 const svRad=(n,d,its)=>its.map(([v,t,on])=>`<label><input type="radio" name="${n}" data-${d}="${v}" ${on?'checked':''}>${t}</label>`).join('');
-const svPlan=()=>svS('排程設定',svNum('po','OQC 檢驗',P.oqcD,'天')+svNum('pp','後段處理（包裝＋封膜等）',P.proc,'天')+svNum('pl','叫櫃／派車前置',P.lead,'天')+svR('今天（排程起算日）',`${P.today?'<button class="btn" id="ptr">改回實際日期</button>':''}<input type="date" id="pt" value="${S(TODAY)}">`,{id:'pt'})+'<div class="lgl hlp">變更會影響所有發貨單的排程、甘特圖與到期判斷</div>');
+const svPlan=()=>svS('排程設定',(LITE?'':svNum('po','OQC 檢驗',P.oqcD,'天')+svNum('pp','後段處理（包裝＋封膜等）',P.proc,'天'))+svNum('pl','叫櫃／派車前置',P.lead,'天')+svR('今天（排程起算日）',`${P.today?'<button class="btn" id="ptr">改回實際日期</button>':''}<input type="date" id="pt" value="${S(TODAY)}">`,{id:'pt'})+'<div class="lgl hlp">變更會影響所有發貨單的排程、甘特圖與到期判斷</div>');
 const svProd=()=>svS('產線設定',svSw('apOn','發貨單建立後，自動勾選所有料號的完成產出',P.autoProd,{h:'只影響之後新增或匯入的發貨單；已存在的發貨單請到「產線產出」頁逐筆勾選'}));
 const svOqc=()=>svS('品質檢驗（OQC）設定',svR('移出 OQC 區的限制',svRad('oqG','oqg',[['block','只有 OQC 合格的數量能移出 OQC 區',P.oqcGate==='block'],['warn','只提醒、不擋',P.oqcGate==='warn']]),{k:'ra',h:'移出 OQC 區（到包裝區、作業區或待出貨）的數量，不能超過已記錄的 OQC 合格數量。選「只提醒」時會先跳出確認，仍可移動'}));
 const svBond=()=>svS('關務設定',svR('廠區類型',svRad('bzOn','bz',[['0','非保稅區',!bnd()],['1','保稅區',bnd()]]),{k:'ra',h:`海運整櫃領空櫃的條件：${bnd()?'<b>保稅區</b>＝SO＋海掛（船名、航次、地區掛號）＋報關完成（報單號碼、放行日）':'<b>非保稅區</b>＝有 SO 即可領空櫃'}<br>全公司一個設定，切換後所有海運整櫃的卡控、流程圖與提醒會一起改變`}));
 const svOpt=()=>svS('貨櫃自動最佳化',svSw('optOn','啟用（在「貨櫃安排」頁顯示「計算最佳化建議」）',OPT().on)+svNum('opnCap','每天可裝櫃數（櫃）',esc(OPT().cap),'',{a:'step="1" data-opn="cap" placeholder="空白＝不限"'})+svNum('opnOut','場外超期費率（每櫃每天，NT$）',esc(OPT().rOut),'',{a:'data-opn="rOut"'})+svNum('opnIn','場內超期費率（每櫃每天，NT$）',esc(OPT().rIn),'',{a:'data-opn="rIn"'})+'<div class="lgl hlp">只計算海運整櫃。結果只是建議，需要人確認後套用。費率只用來估算超期費用供參考，不影響計算</div>');
 const svGantt=()=>svS('甘特圖顯示',`<div class="lgl hlp">勾選要在甘特圖顯示的項目，行事曆的標記也會跟著顯示或隱藏</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px">${GVG.map(([g,its],gi)=>`<div class="sv-g"><label style="display:flex;gap:6px;align-items:center;font-weight:600;cursor:pointer"><input type="checkbox" data-gvg="${gi}">${g}</label>${its.map(([k,t])=>{const dis=k==='blk'&&!gv('call');return `<div class="sv-t"><label style="display:flex;gap:6px;align-items:center;cursor:${dis?'not-allowed':'pointer'};${dis?'opacity:.55':''}"><input type="checkbox" data-gv="${k}" ${gv(k)?'checked':''} ${dis?'disabled':''}>${t}</label>${k==='blk'?'<div class="lgl hlp" style="margin-left:20px">取消只是不顯示變淡，卡控仍然有效</div>':''}</div>`}).join('')}</div>`).join('')}</div><div style="margin-top:10px"><button class="btn" id="gvAll">全部顯示</button>`);
-function svAi(){const a=aiS(),on=!!a.on;return svS('小倉助理',svSw('aiOn','啟用小倉',on,{h:'關閉後不會連線 Ollama，也不會送出任何資料，粒子球會變成紅色'})+svSw('aiRead','讀取功能',a.read,{off:!on,h:'查詢發貨單、儲區、產線產出等系統資料。未勾選時不能發問'})+svSw('aiWrite','修改功能<span class="chip" style="margin-left:4px">預留，尚未提供</span>',false,{off:true}))
+function svAi(){const a=aiS(),on=!!a.on;return svS('小倉助理',svSw('aiOn','啟用小倉',on,{h:'關閉後不會連線 Ollama，也不會送出任何資料，粒子球會變成紅色'})+svSw('aiRead','讀取功能',a.read,{off:!on,h:'查詢發貨單、'+(LITE?'關務、貨櫃與統計':'儲區、產線產出')+'等系統資料。未勾選時不能發問'})+svSw('aiWrite','修改功能<span class="chip" style="margin-left:4px">預留，尚未提供</span>',false,{off:true}))
 +svS('小倉連線設定',svR('Ollama 位址',`<input type="text" id="aiUrl" value="${esc(a.url||AI_CFG.url)}" placeholder="http://localhost:11434">`,{id:'aiUrl',k:'w'})+svR('模型名稱',`<input type="text" id="aiModel" value="${esc(a.model||AI_CFG.model)}" placeholder="qwen3:latest">`,{id:'aiModel',k:'w'})+`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn p" id="aiSaveC">儲存連線設定</button><button class="btn" id="aiTest" ${on?'':'disabled'}>測試連線</button></div><div id="aiTestR" class="lgl" style="margin-top:6px;white-space:pre-line">${on?'':'小倉已停用，無法測試連線'}</div>`)}
-function setView(){const body={gen:thCard()+hlpCard()+tzCard(),prod:svPlan()+svProd()+svOqc(),cus:svBond()+svOpt(),view:svGantt()+remCard(),ai:svAi()};
+function setView(){const body={gen:thCard()+hlpCard()+tzCard(),prod:LITE?svPlan():svPlan()+svProd()+svOqc(),cus:svBond()+svOpt(),view:svGantt()+remCard(),ai:svAi()};
 return `<div class="sv"><nav class="card sv-n" aria-label="設定分類">${SVG.map(([k,t])=>`<button data-svg="${k}" ${k===svG?'aria-current="true"':''}>${t}</button>`).join('')}</nav><div>${SVG.map(([k,t])=>`<div class="card sv-p" data-svp="${k}" ${k===svG?'':'hidden'}>${body[k]}</div>`).join('')}</div></div>`}
 function orderView(pl){
 const cards=pl.filter(o=>oFilt==='all'||(oFilt==='done')===isDone(o)).map(o=>`<div class="oc"><div class="h"><span>${esc(o.id)}</span>${isDone(o)?'<span class="st s-ok">已出貨</span>':`<span class="st s-${o.state}">${stTxt[o.state]}</span>`}</div>
 <div class="r">${esc(o.cust)}｜${esc(o.item)}｜${o.qty} ${qU(o)}${ctrTxt(o)}</div>
-<div class="r">${(o.lines||[]).map(l=>`<span class="chip">${esc(l.part)}｜${l.qty} ${qU(o)}${l.line?'｜'+esc(l.line):''}</span>`).join('')}<span class="chip">${esc(o.cust)}</span><span class="chip">${esc(T(o).nm)}</span><span class="chip">業者 ${esc(carrierTxt(o))}</span>${destName(o)?`<span class="chip">收貨 ${esc(destName(o))}</span>`:''}</div>${o.note?`<div class="r">備註：${esc(o.note)}</div>`:''}
+<div class="r">${(o.lines||[]).map(l=>`<span class="chip">${esc(l.part)}｜${l.qty} ${qU(o)}${l.line&&!LITE?'｜'+esc(l.line):''}</span>`).join('')}<span class="chip">${esc(o.cust)}</span><span class="chip">${esc(T(o).nm)}</span><span class="chip">業者 ${esc(carrierTxt(o))}</span>${destName(o)?`<span class="chip">收貨 ${esc(destName(o))}</span>`:''}</div>${o.note?`<div class="r">備註：${esc(o.note)}</div>`:''}
 <div class="r">出貨日 ${o.ship}${o.ok?`｜備齊 ${S(o.ready).slice(5)}｜緩衝 ${o.buf} 天`:'｜'+schedMsg(o)}</div>
 ${T(o).book?`<div class="r">建議${T(o).book}：<b>${soRng(o)}</b></div>`:''}${T(o).book&&/miss|cut|conflict/.test(o.soCase||'')?`<div class="r" style="color:var(--ship)">⚠ ${esc(soMsg(o))}</div>`:''}${o.oqcOver?`<div class="r" style="color:var(--ship)">⚠ OQC 已逾預設天數 ${o.oqcOver} 天，尚待合格 ${Math.max(0,o.qty-oqcPass(o.id))} ${qU(o)}；備齊日暫依今天推算</div>`:''}${o.oqcWarn?`<div class="r" style="color:var(--call)">⚠ ${esc(o.oqcWarn)}</div>`:''}<div class="r">建議${esc(T(o).ship[0])}：<b>${callTxt(o)}</b></div>
 <div class="r">${T(o).book?`${T(o).book}：<b>${bk(o)?esc(bk(o)):'未取得'}</b>${!bk(o)&&o.ok&&soLate(o)?'（已逾建議區間）':''}｜`:''}${T(o).unit}：${o.ctrs.length} ${isCtr(o)?'個':'筆'}</div>
-<div class="r">儲區：${zinfo(o.id)}</div>${cusLine(o)}${ctLine(o)}
+${LITE?'':`<div class="r">儲區：${zinfo(o.id)}</div>`}${cusLine(o)}${ctLine(o)}
 <div style="text-align:right;margin-top:4px"><button class="btn" data-ehb="${esc(o.id)}">編輯表頭</button> <button class="btn" data-el="${esc(o.id)}">編輯明細</button> <button class="btn" data-ed="${esc(o.id)}">${esc(T(o).ed)}</button> ${isDone(o)?'':`<button class="btn" data-void="${esc(o.id)}">作廢</button> `}<button class="btn" data-del="${esc(o.id)}">刪除</button></div></div>`).join('');
 return `${ordForm()}${ofRow()}${oFilt==='void'?voidCards():(cards||'<div class="card">沒有符合的發貨單。</div>')}`}
 function bind(){
@@ -1713,16 +1746,17 @@ document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{sel=+b.dataset.d
 document.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{const o=orders.find(x=>x.id===b.dataset.del);if(!o)return;
 const pe=prodLog.filter(e=>e.ord===o.id),pq=pe.reduce((a,e)=>a+(+e.qty||0),0),zl=[];zones.forEach(z=>{const n=(z.items||[]).filter(x=>x.ord===o.id).reduce((a,x)=>a+x.n,0);if(n)zl.push(z.name+' '+n+' '+qU(o))});const sn=shipped.filter(x=>x.ord===o.id).reduce((a,x)=>a+x.n,0),oq=oqcOf(o.id).length,cd=ctDone(o).length;
 if(sn>0||cd>0||isDone(o)){const why=[sn&&`已出貨 ${sn} ${qU(o)}`,cd&&`${T(o).unit}已完成 ${cd} 筆`,isDone(o)&&'發貨已結束'].filter(Boolean).join('、');if(!await ask({title:'這張單已實際出貨',msg:`${o.id} 已有出貨紀錄（${why}）。\n刪除後這些紀錄會一起清除，之後查不到。\n建議改用「作廢」保留紀錄。`,ok:'仍要刪除',no:'返回',danger:true}))return}
-const L=[pe.length&&`產線產出 ${pe.length} 筆（${pq} ${qU(o)}）`,zl.length&&`儲區數量：${zl.join('、')}`,sn&&`已出貨紀錄 ${sn} ${qU(o)}`,oq&&`OQC 檢驗紀錄 ${oq} 筆`,`附件 ${(o.files||[]).length} 個`,`${T(o).unit}紀錄 ${(o.ctrs||[]).length} 筆`,`操作紀錄 ${(o.log||[]).length} 筆`].filter(Boolean);
+const L=[!LITE&&pe.length&&`產線產出 ${pe.length} 筆（${pq} ${qU(o)}）`,!LITE&&zl.length&&`儲區數量：${zl.join('、')}`,sn&&`已出貨紀錄 ${sn} ${qU(o)}`,!LITE&&oq&&`OQC 檢驗紀錄 ${oq} 筆`,`附件 ${(o.files||[]).length} 個`,`${T(o).unit}紀錄 ${(o.ctrs||[]).length} 筆`,`操作紀錄 ${(o.log||[]).length} 筆`].filter(Boolean);
 if(await ask({title:'確認刪除',msg:`確定刪除 ${o.id}？\n會一起刪除：\n・${L.join('\n・')}\n刪除後無法復原。`,ok:'刪除',danger:true}))delOrder(o)});
-document.querySelectorAll('[data-void]').forEach(b=>b.onclick=()=>{const o=orders.find(x=>x.id===b.dataset.void);if(!o)return;if(isDone(o)){toast('已出貨完成的發貨單不能作廢');return}if(ctDone(o).length){toast('此單已有'+T(o).unit+'完成出貨的紀錄，不能作廢');return}const inZ=sumIt(x=>x.ord===o.id);if(inZ>0){toast('儲區還有此單的貨 '+inZ+' '+qU(o)+'，請倉管先移出儲區，再作廢');return}askGo({msg:`確定作廢 ${o.id}？\n作廢後不會出現在行事曆、甘特圖、流程圖、排程與報表。附件與資料都會保留，之後可以取消作廢。`,ok:'作廢',input:'作廢原因',fn:v=>voidOrder(o,v)})});
+document.querySelectorAll('[data-void]').forEach(b=>b.onclick=()=>{const o=orders.find(x=>x.id===b.dataset.void);if(!o)return;if(isDone(o)){toast('已出貨完成的發貨單不能作廢');return}if(ctDone(o).length){toast('此單已有'+T(o).unit+'完成出貨的紀錄，不能作廢');return}const inZ=LITE?0:sumIt(x=>x.ord===o.id);if(inZ>0){toast('儲區還有此單的貨 '+inZ+' '+qU(o)+'，請倉管先移出儲區，再作廢');return}askGo({msg:`確定作廢 ${o.id}？\n作廢後不會出現在行事曆、甘特圖、流程圖、排程與報表。附件與資料都會保留，之後可以取消作廢。`,ok:'作廢',input:'作廢原因',fn:v=>voidOrder(o,v)})});
 document.querySelectorAll('[data-unvoid]').forEach(b=>b.onclick=()=>{const o=voided.find(x=>x.id===b.dataset.unvoid);if(!o)return;askGo({msg:`確定取消作廢 ${o.id}？\n發貨單會回到行事曆、排程與報表。`,ok:'取消作廢',input:'取消作廢原因',fn:v=>unvoidOrder(o,v)})});
 document.querySelectorAll('[data-vf],[data-vfd]').forEach(b=>b.onclick=()=>{const o=voided.find(x=>x.id===b.dataset.vfo);if(o)fOpen(o,b.dataset.vf||b.dataset.vfd,!!b.dataset.vfd)});
 document.querySelectorAll('[data-f]').forEach(s=>s.onchange=()=>{flt[s.dataset.f]=s.value;render()});
 const cmS=document.querySelector('[data-cm]');if(cmS)cmS.onchange=()=>{calM.mode=cmS.value;calM.pack='';render()};
 const cpS=document.querySelector('[data-cpk]');if(cpS)cpS.onchange=()=>{calM.pack=cpS.value;render()};
 const po=document.getElementById('po');if(po)po.onchange=()=>{P.oqcD=Math.max(0,Math.floor(+po.value||0));render()};
-const pp=document.getElementById('pp');if(pp){pp.onchange=()=>{P.proc=Math.max(0,+pp.value||0);render()};document.getElementById('pl').onchange=e=>{P.lead=Math.max(0,+e.target.value||0);render()}}
+const pp=document.getElementById('pp');if(pp)pp.onchange=()=>{P.proc=Math.max(0,+pp.value||0);render()};
+const ldI=document.getElementById('pl');if(ldI)ldI.onchange=()=>{P.lead=Math.max(0,+ldI.value||0);render()};
 const pdD=document.getElementById('pdDay');if(pdD)pdD.onchange=()=>{if(!pdD.value)return;sel=D(pdD.value);view={y:+pdD.value.slice(0,4),m:+pdD.value.slice(5,7)};render()};
 document.querySelectorAll('[data-rem]').forEach(c=>c.onchange=()=>{remS()[c.dataset.rem]=c.checked;save();render()});
 const rmN=document.getElementById('remNow');if(rmN)rmN.onclick=()=>remShow(remItems());
@@ -1807,12 +1841,12 @@ const relOn=!!(rel&&rel.checked);
 const go=async()=>{c.done=true;c.doneAt=dt;c.n=n;c.dnote=note;if(isCtr(eo)&&!c.gin)c.gin=dt;lg(eo,tp.unit+(i+1)+' '+tp.ship[1]+(c.no?'（'+c.no+'）':' ')+n+' '+qU(eo)+(note?'｜'+note:''));
 if(relOn){const r=relZone(eo.id,n);if(r)lg(eo,'儲區釋放 '+r+' '+qU(eo))}
 cDone=null;
-if(isDone(eo)){lg(eo,'發貨完成：共 '+shipQty(eo)+' '+qU(eo)+'，'+T(eo).unit+' '+ctDone(eo).length+(isCtr(eo)?' 個':' 次'));const left=sumIt(x=>x.ord===eo.id);if(left>0&&await cf('此單所有'+T(eo).unit+'已完成，儲區仍有 '+left+' '+qU(eo)+'，是否一併清出儲區並標示為已出貨？','清出並標示已出貨')){const r=relZone(eo.id,left);if(r)lg(eo,'儲區清出 '+r+' '+qU(eo))}}
+if(isDone(eo)){lg(eo,'發貨完成：共 '+shipQty(eo)+' '+qU(eo)+'，'+T(eo).unit+' '+ctDone(eo).length+(isCtr(eo)?' 個':' 次'));const left=LITE?0:sumIt(x=>x.ord===eo.id);if(left>0&&await cf('此單所有'+T(eo).unit+'已完成，儲區仍有 '+left+' '+qU(eo)+'，是否一併清出儲區並標示為已出貨？','清出並標示已出貨')){const r=relZone(eo.id,left);if(r)lg(eo,'儲區清出 '+r+' '+qU(eo))}}
 save();render()};
 const was=c.done;c.done=true;const fin=isDone(eo);c.done=was;
 if(fin&&needDoc(eo)&&!hv(eo.invNo)){askGo({msg:'文件製作（Invoice）尚未完成。完成這一筆後發貨就會結束，仍要結束嗎？',ok:'仍要結束',fn:()=>{lg(eo,'文件製作未完成，仍結束發貨');go()}});return}
 go()});
-document.querySelectorAll('[data-cdundo]').forEach(b=>b.onclick=async()=>{if(!await cf('取消'+T(eo).ship[1]+'？已從儲區釋放的數量不會還原。','取消完成',1))return;const i=+b.dataset.cdundo,c=eo.ctrs[i];c.done=false;lg(eo,T(eo).unit+(i+1)+' 取消完成');save();render()});
+document.querySelectorAll('[data-cdundo]').forEach(b=>b.onclick=async()=>{if(!await cf('取消'+T(eo).ship[1]+(LITE?'？':'？已從儲區釋放的數量不會還原。'),'取消完成',1))return;const i=+b.dataset.cdundo,c=eo.ctrs[i];c.done=false;lg(eo,T(eo).unit+(i+1)+' 取消完成');save();render()});
 }
 document.querySelectorAll('[data-nh]').forEach(el=>{const f=el.dataset.nh;el.oninput=()=>{nf[f]=el.value;if(f==='cust'){const dd=document.getElementById('fd');if(dd)dd.innerHTML=destOpts(custOf(el.value),'')}};el.onchange=()=>{nf[f]=el.value;if(f==='cust'){nf.dest='';render()}}});
 document.querySelectorAll('[data-lf]').forEach(el=>el.onchange=()=>{const d=el.dataset.lw==='nf'?nf:elD,l=d.lines[+el.dataset.li],f=el.dataset.lf;let v=el.value;if(f==='qty')v=v===''?'':Math.max(0,Math.floor(+v)||0);else v=v.trim();l[f]=v;if(f==='part'){const c=prodLines.filter(x=>!x.off&&canMake(x,l.part));if(!c.some(x=>x.code===l.line))l.line=c.length===1?c[0].code:''}render()});
@@ -1823,10 +1857,10 @@ const elo=document.querySelector('[data-elo]');if(elo)elo.onclick=e=>{if(e.targe
 document.querySelectorAll('[data-elc]').forEach(b=>b.onclick=()=>{elD=null;render()});
 const elS=document.getElementById('elSave');if(elS)elS.onclick=()=>{const o=orders.find(x=>x.id===elD.oid);const ls=elD.lines.map(l=>({id:l.id||uid(),part:String(l.part||'').trim(),name:String(l.name||'').trim(),qty:Math.floor(+l.qty)||0,line:l.line||''}));
 if(ls.some(l=>!l.part||l.qty<1)){toast('每個料號都要填寫料號與數量（至少 1）');return}
-if(ls.some(l=>!l.line)){toast('每個料號都要指定產線（若下拉選單沒有產線，請先到「產線維護」為該料號新增）');return}
+if(!LITE&&ls.some(l=>!l.line)){toast('每個料號都要指定產線（若下拉選單沒有產線，請先到「產線維護」為該料號新增）');return}
 if(new Set(ls.map(l=>l.part.toLowerCase())).size!==ls.length){toast('同一張發貨單的料號不可重複');return}
-for(const l of ls){const pr=prodOf(o.id,l.part);if(l.qty<pr){toast(l.part+' 已產出 '+pr+' '+qU(o)+'，數量不可低於此數');return}}
-for(const old of o.lines){if(!ls.some(x=>sameP(x.part,old.part))&&prodOf(o.id,old.part)>0){toast(old.part+' 已有產出，不可刪除或更改料號');return}}
+if(!LITE)for(const l of ls){const pr=prodOf(o.id,l.part);if(l.qty<pr){toast(l.part+' 已產出 '+pr+' '+qU(o)+'，數量不可低於此數');return}}
+if(!LITE)for(const old of o.lines){if(!ls.some(x=>sameP(x.part,old.part))&&prodOf(o.id,old.part)>0){toast(old.part+' 已有產出，不可刪除或更改料號');return}}
 o.lines=ls;syncOrder(o);lg(o,'料號明細修改：'+ls.map(l=>l.part+' '+l.qty+' '+qU(o)).join('、'));elD=null;render()};
 const pO=document.getElementById('pfO');if(pO)pO.onchange=()=>{pf.ord=pO.value;const o=orders.find(x=>x.id===pf.ord);pf.part=(o&&o.lines.length===1)?o.lines[0].part:'';pfAuto();render()};
 const pP=document.getElementById('pfP');if(pP)pP.onchange=()=>{pf.part=pP.value;pfAuto();render()};
@@ -1927,10 +1961,10 @@ document.querySelectorAll('[data-osh]').forEach(b=>{const id=b.dataset.osh;b.onc
 const eho=document.querySelector('[data-eho]');if(eho)eho.onclick=e=>{if(e.target===eho){ehD=null;render()}};
 document.querySelectorAll('[data-ehc]').forEach(b=>b.onclick=()=>{ehD=null;render()});
 document.querySelectorAll('[data-eh]').forEach(el=>el.onchange=()=>{const f=el.dataset.eh;ehD[f]=el.value;if(f==='cust'){ehD.dest='';render()}});
-const ehS=document.getElementById('ehSave');if(ehS)ehS.onclick=()=>{const o=orders.find(x=>x.id===ehD.oid),uo0=qU(o),nv={cust:String(ehD.cust||'').trim()||'—',ship:ehD.ship,mode:ehD.mode,note:String(ehD.note||'').trim(),dest:ehD.dest||''};
+const ehS=document.getElementById('ehSave');if(ehS)ehS.onclick=()=>{const o=orders.find(x=>x.id===ehD.oid),uo0=qU(o),nv={cust:String(ehD.cust||'').trim()||'—',ship:ehD.ship,...(LITE?{rdy:ehD.rdy||''}:{}),mode:ehD.mode,note:String(ehD.note||'').trim(),dest:ehD.dest||''};
 if(!nv.ship){toast('請填寫出貨日');return}
 const c=custOf(nv.cust);if(nv.dest&&!(c&&c.dests.some(d=>d.id===nv.dest)))nv.dest='';
-const nm={cust:'客戶',ship:'出貨日',mode:'運輸方式',note:'備註',dest:'收貨地點'},ch=Object.keys(nv).filter(k=>(o[k]||'')!==nv[k]);
+const nm={cust:'客戶',ship:'出貨日',rdy:'預計備齊日',mode:'運輸方式',note:'備註',dest:'收貨地點'},ch=Object.keys(nv).filter(k=>(o[k]||'')!==nv[k]);
 if(ch.includes('mode')){const np=PACKS[nv.mode].includes(o.pack)?o.pack:PACKS[nv.mode][0],nk=tpKey(nv.mode,np);if(o.ctrs.length&&!!TP[nk].ctr!==isCtr(o)){toast('此單已有'+T(o).unit+'紀錄，不能改成'+TP[nk].nm+'。請先刪除'+T(o).unit+'紀錄。');return}{const w=uChg(o,nk);if(w){toast(w);return}}o.pack=np;const cr=carrierOf(o);if(cr&&cr.kind!==CKIND[nv.mode])o.carrier=''}
 ch.forEach(k=>{o[k]=nv[k]});if(ch.includes('cust'))prodLog.forEach(e=>{if(e.ord===o.id)e.cust=nv.cust});
 if(ch.length)lg(o,'表頭修改：'+ch.map(k=>nm[k]).join('、'));ehD=null;render();if(qU(o)!==uo0)toast('數量單位已改為「'+qU(o)+'」，原本的數字沒有換算，請確認料號數量')};
@@ -1998,9 +2032,9 @@ const id=(nf.id||'').trim();if(!id||!nf.ship){toast('請填寫發貨單號與出
 if(orders.some(x=>x.id===id)){toast('發貨單號已存在');return}if(voided.some(x=>x.id===id)){toast('發貨單號已存在於已作廢的發貨單');return}
 const ls=nf.lines.map(l=>({id:l.id||uid(),part:String(l.part||'').trim(),name:String(l.name||'').trim(),qty:Math.floor(+l.qty)||0,line:l.line||''}));
 if(ls.some(l=>!l.part||l.qty<1)){toast('每個料號都要填寫料號與數量（至少 1）');return}
-if(ls.some(l=>!l.line)){toast('每個料號都要指定產線（若下拉選單沒有產線，請先到「產線維護」為該料號新增）');return}
+if(!LITE&&ls.some(l=>!l.line)){toast('每個料號都要指定產線（若下拉選單沒有產線，請先到「產線維護」為該料號新增）');return}
 if(new Set(ls.map(l=>l.part.toLowerCase())).size!==ls.length){toast('同一張發貨單的料號不可重複');return}
-const o={id,cust:(nf.cust||'').trim()||'—',item:'',qty:0,ship:nf.ship,line:'',part:'',mode:nf.mode,pack:PACKS[nf.mode][0],carrier:'',bookNo:'',cfsNo:'',flight:'',flightAt:'',mawb:'',hawb:'',awb:'',dnNo:'',boxes:'',gw:'',cbm:'',note:(nf.note||'').trim(),dest:nf.dest||'',lines:ls,so:'',ctrs:[],log:[],vid:'',inv:'',cutoff:'',files:[],vessel:'',voyage:'',invNo:'',invDate:'',invCur:'',invAmt:'',invTerm:'',invNote:'',nct:1};syncOrder(o);orders.push(o);if(P.autoProd)autoProd(o);nf=null;if(fnew){fnew=false;flSel=o.id;flNode=null}render()}}
+const o={id,cust:(nf.cust||'').trim()||'—',item:'',qty:0,ship:nf.ship,rdy:nf.rdy||'',line:'',part:'',mode:nf.mode,pack:PACKS[nf.mode][0],carrier:'',bookNo:'',cfsNo:'',flight:'',flightAt:'',mawb:'',hawb:'',awb:'',dnNo:'',boxes:'',gw:'',cbm:'',note:(nf.note||'').trim(),dest:nf.dest||'',lines:ls,so:'',ctrs:[],log:[],vid:'',inv:'',cutoff:'',files:[],vessel:'',voyage:'',invNo:'',invDate:'',invCur:'',invAmt:'',invTerm:'',invNote:'',nct:1};syncOrder(o);orders.push(o);if(P.autoProd)autoProd(o);nf=null;if(fnew){fnew=false;flSel=o.id;flNode=null}render()}}
 /* ===== 後台（展示用）：帳號、裝置為範例資料，權限只展示不能勾選；另存 shipdash_adm，不影響發貨單資料與備份 ===== */
 const ADM=(()=>{
 const KEY='shipdash_adm',HR=36e5,q=s=>document.querySelector(s),e2=v=>esc(v??'').replace(/'/g,'&#39;');
@@ -2009,11 +2043,12 @@ const PM=[
 ['關務與運輸',[['關務資料、Packing List',1,1,'查看發票金額'],['貨櫃與派車',1,1,'取消完成'],['附件與照片',1,1]]],
 ['主檔',[['客戶、物流業者',1,1],['產線、料號',1,1],['儲區',1,1]]],
 ['報表與工具',[['統計報表',1,0],['查詢匯出',0,0,'可匯出'],['Excel 匯入',0,0,'可匯入'],['小倉助理',0,0,'可使用'],['系統設定',1,1]]]];
+if(LITE)PM.forEach(g=>{g[1]=g[1].filter(x=>!['產線產出','OQC 檢驗','儲區庫存','產線、料號','儲區'].includes(x[0]))});
 const ROLES=[[1,'系統管理員'],[2,'倉管'],[3,'關務'],[4,'主管']],rn=id=>(ROLES.find(r=>r[0]===id)||['','—'])[1];
 const sample=()=>{const ago=h=>Date.now()-h*HR;return{seq:100,
 users:[{id:1,u:'admin',n:'系統管理員',r:1,on:true,last:ago(.1)},{id:2,u:'user01',n:'範例使用者一',r:1,on:true,last:ago(3)},{id:3,u:'user02',n:'範例使用者二',r:1,on:true,last:ago(26),lock:true},{id:4,u:'user03',n:'範例使用者三',r:1,on:true,last:0,must:true},{id:5,u:'user04',n:'範例使用者四',r:1,on:false,last:ago(900)}],
 sess:[{id:1,uid:1,d:'Windows・Chrome',ip:'192.0.2.10',at:ago(2),seen:ago(0),cur:true},{id:2,uid:1,d:'iPhone・Safari',ip:'198.51.100.24',at:ago(50),seen:ago(20)},{id:3,uid:2,d:'Windows・Edge',ip:'192.0.2.31',at:ago(3),seen:ago(.5)},{id:4,uid:3,d:'Android・Chrome',ip:'203.0.113.8',at:ago(26),seen:ago(25)}],
-logs:[{t:ago(1),w:'系統管理員',k:'帳號',m:'新增使用者 user03'},{t:ago(2),w:'系統管理員',k:'登入',m:'登入成功（Windows・Chrome）'},{t:ago(5),w:'系統自動',k:'系統',m:'定時檢查完成，發出 2 則提醒'},{t:ago(25),w:'範例使用者二',k:'登入',m:'連續 5 次密碼錯誤，暫時鎖定 15 分鐘'},{t:ago(52),w:'系統管理員',k:'設定',m:'修改系統設定',c:[['OQC 檢驗天數','1','2']]},{t:ago(76),w:'系統管理員',k:'帳號',m:'停用使用者 user04'}]}};
+logs:[{t:ago(1),w:'系統管理員',k:'帳號',m:'新增使用者 user03'},{t:ago(2),w:'系統管理員',k:'登入',m:'登入成功（Windows・Chrome）'},{t:ago(5),w:'系統自動',k:'系統',m:'定時檢查完成，發出 2 則提醒'},{t:ago(25),w:'範例使用者二',k:'登入',m:'連續 5 次密碼錯誤，暫時鎖定 15 分鐘'},{t:ago(52),w:'系統管理員',k:'設定',m:'修改系統設定',c:[[LITE?'叫櫃／派車前置天數':'OQC 檢驗天數','1','2']]},{t:ago(76),w:'系統管理員',k:'帳號',m:'停用使用者 user04'}]}};
 let D;try{D=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
 if(!D||!Array.isArray(D.users)||!Array.isArray(D.sess)||!Array.isArray(D.logs))D=sample();
 const sv=()=>{try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}};
@@ -2023,7 +2058,7 @@ const me=()=>D.users.find(u=>u.id===1),uN=id=>(D.users.find(u=>u.id===id)||{n:'�
 const dy=t=>{const p=tzP(+t,sysTz());return p.year+'-'+p.month+'-'+p.day};
 const admins=()=>D.users.filter(u=>u.on&&u.r===1);
 const opt=(l,v)=>l.map(([a,b])=>`<option value="${e2(a)}" ${String(a)===String(v)?'selected':''}>${e2(b)}</option>`).join('');
-const newPw=()=>{const s='abcdefghjkmnpqrstuvwxyz23456789';return[...crypto.getRandomValues(new Uint32Array(12))].map((n,i)=>(i&&i%4===0?'-':'')+s[n%s.length]).join('')};
+const newPw=()=>{const s='abcdefghjkmnpqrstuvwxyz23456789';return[...crypto.getRandomValues(new Uint8Array(96))].map(n=>n&31).filter(n=>n<s.length).slice(0,12).map((n,i)=>(i&&i%4===0?'-':'')+s[n]).join('')};
 
 /* 對話框：放在 body，畫面更新時不會被清掉 */
 let dg=null;
@@ -2119,6 +2154,11 @@ orders.forEach(o=>{o.mode=MODES.includes(o.mode)?o.mode:'海運';if(!PACKS[o.mod
 prodLog.forEach(e=>{if(e.ord===undefined){const c=orders.filter(o=>o.cust===e.cust&&hasPart(o,e.part));e.ord=c.length===1?c[0].id:''}});
 aiInit();refreshToday();{const td=new Date(TODAY*864e5);view={y:td.getUTCFullYear(),m:td.getUTCMonth()+1};sel=TODAY}
 {const ac=prodLines.filter(l=>!l.off&&(+l.cap||0)>0),B=ac.reduce((t,l)=>t+(+l.cap),0);if(B>0)Object.keys(cap).forEach(k=>{const tot=+cap[k]||0;delete cap[k];if(tot===B)return;let left=tot;ac.forEach((l,i)=>{const v=i===ac.length-1?left:Math.floor(tot*(+l.cap)/B);left-=v;(lcap[l.code]=lcap[l.code]||{})[k]=v})})}
+const menuOpen=v=>{document.body.classList.toggle('mo-open',v);document.getElementById('mBtn').setAttribute('aria-expanded',v);if(v)document.querySelector('#tabs .on').focus()};
+document.getElementById('mBtn').onclick=()=>menuOpen(true);
+document.getElementById('mBg').onclick=()=>menuOpen(false);
+document.getElementById('side').addEventListener('click',e=>{if(e.target.closest('[data-t]'))menuOpen(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('mo-open')){menuOpen(false);document.getElementById('mBtn').focus()}});
 render();
 remDaily();document.addEventListener('visibilitychange',()=>{if(!document.hidden)remDaily()});
 </script>
