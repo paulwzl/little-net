@@ -23,9 +23,8 @@ export function HomePage() {
   }, [])
 
   return (
-    <main>
-      <h1>Little net</h1>
-      <p role="status">系統狀態：{STATUS_TEXT[status]}</p>
-    </main>
+    <p className="card" role="status">
+      系統狀態：{STATUS_TEXT[status]}
+    </p>
   )
 }
