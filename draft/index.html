@@ -453,7 +453,7 @@ const ctrTxt=o=>isCtr(o)?'（'+containers(o.qty)+'）':'';
 const cntW=o=>isCtr(o)?'個貨櫃':'次'+T(o).unit;
 const hv=v=>!!String(v||'').trim();
 const bk=o=>{const f=T(o).bkf;return f?(o[f]||''):''};
-let carriers=[];
+let carriers=[],partList=null,ptD=null,ptq='';
 const carrierOf=o=>carriers.find(c=>c.id===o.carrier);
 const carrierTxt=o=>{const c=carrierOf(o);return c?c.name:'未指定'};
 const carUse=id=>orders.filter(o=>o.carrier===id).length;
@@ -711,7 +711,7 @@ const soRng=o=>o.soNo?'趕不上截關，不建議取這班的 SO':rng(o.soFrom,
 const soLate=o=>!o.soNo&&TODAY>o.soTo;
 const soMsg=o=>{if(!o||!o.ok||!o.soCase)return'';const r=S(o.ready).slice(5),cu=(o.cutoff||'').slice(5),sh=(o.ship||'').slice(5);return o.soCase==='miss'?`備齊日 ${r} 晚於截關日 ${cu}，趕不上這班船，請改訂下一航次`:o.soCase==='cut'?`出貨日 ${sh} 來不及（備齊日 ${r}），仍趕得上截關日 ${cu}，取 SO 最晚日改依截關日計算`:o.soCase==='conflict'?`出貨日 ${sh} 晚於截關日 ${cu}，請確認${o.soNo?`；依${LITE?'':'目前排程'}備齊日 ${r}，趕不上這班船，請改訂下一航次或提早出貨日`:''}`:o.soCase==='nocut'?'截關日未填，取 SO 最晚日只依出貨日計算':''};
 const rng=(a,b)=>a==null?'—':(a===b?S(a).slice(5):S(a).slice(5)+' ~ '+S(b).slice(5));
-const MENU_ALL=[['總覽',[['cal','行事曆'],['rp','統計報表'],['qx','查詢匯出']]],['作業',[['ord','發貨單'],['prod','產線產出'],['zone','儲位分配'],['cu','關務'],['ct','貨櫃安排']]],['主檔',[['cus','客戶維護'],['pl','產線維護'],['car','物流業者維護']]],['系統',[['set','設定'],['adm','後台']]]];
+const MENU_ALL=[['總覽',[['cal','行事曆'],['rp','統計報表'],['qx','查詢匯出']]],['作業',[['ord','發貨單'],['prod','產線產出'],['zone','儲位分配'],['cu','關務'],['ct','貨櫃安排']]],['主檔',[['cus','客戶維護'],['parts','料號維護'],['pl','產線維護'],['car','物流業者維護']]],['系統',[['set','設定'],['adm','後台']]]];
 const MENU=LITE?MENU_ALL.map(([g,m])=>[g,m.filter(x=>!LITE_TAB.includes(x[0]))]):MENU_ALL;
 function render(){PLAN_ON=true;PLAN_MEMO=null;try{renderRaw()}finally{PLAN_ON=false;PLAN_MEMO=null}remProd()}
 function renderRaw(){
@@ -733,13 +733,13 @@ else if(tab==='cu')h=cuView();
 else if(tab==='ct')h=ctView();
 else if(tab==='rp')h=rpView();
 else if(tab==='qx')h=qxView();
-else if(tab==='car')h=carView(); else if(tab==='set')h=setView();
+else if(tab==='car')h=carView(); else if(tab==='parts')h=partView(); else if(tab==='set')h=setView();
 else if(tab==='cus')h=custView();
 else if(tab==='adm')h=ADM.view();
 else if(tab==='zone')h=zoneView();
 else if(tab==='prod')h=fbar()+prodPanel();
 else h=fbar()+orderView(pl);
-document.getElementById('app').innerHTML=h+(editId?editorView():'')+(zEdit!==null?zoneEditor():'')+(cEdit?custEditor():'')+(crId?creqView():'')+(fpOpen?fpView():'')+(ozOpen?ozView():'')+(oqOpen?oqView():'')+(ehD?ehView():'')+((fcOpen&&kForm)?fcView():'')+(elD?elView():'')+(plD?plEditor():'')+(cvD?carEditor():'')+(peD?peView():'')+(fnew?fnewView():'')+(mlV?mlView():'')+(lb?`<div class="mo" data-lb style="align-items:center"><img class="lbi" src="${lb}"></div>`:'');bind();const m1=document.querySelector('.md');if(m1)m1.scrollTop=st;if(ws>=0)window.scrollTo(0,ws);document.querySelectorAll('[data-ks]').forEach(e=>{const v=KS[e.dataset.ks];if(v){e.scrollTop=v[0];e.scrollLeft=v[1]}});_lt=tab;if(typeof aiMount==='function')aiMount()}
+document.getElementById('app').innerHTML=h+(editId?editorView():'')+(zEdit!==null?zoneEditor():'')+(cEdit?custEditor():'')+(crId?creqView():'')+(fpOpen?fpView():'')+(ozOpen?ozView():'')+(oqOpen?oqView():'')+(ehD?ehView():'')+((fcOpen&&kForm)?fcView():'')+(elD?elView():'')+(plD?plEditor():'')+(cvD?carEditor():'')+(ptD?partEditor():'')+(peD?peView():'')+(fnew?fnewView():'')+(mlV?mlView():'')+(lb?`<div class="mo" data-lb style="align-items:center"><img class="lbi" src="${lb}"></div>`:'');bind();const m1=document.querySelector('.md');if(m1)m1.scrollTop=st;if(ws>=0)window.scrollTo(0,ws);document.querySelectorAll('[data-ks]').forEach(e=>{const v=KS[e.dataset.ks];if(v){e.scrollTop=v[0];e.scrollLeft=v[1]}});_lt=tab;if(typeof aiMount==='function')aiMount()}
 const uq=k=>[...new Set([...orders.flatMap(o=>(k==='part'||k==='line')&&o.lines?o.lines.map(l=>l[k]):[o[k]]),...prodLog.map(o=>o[k])].filter(Boolean))].sort();
 const act=n=>qTxt(prodLog.filter(e=>match(e)&&D(e.date)===n).reduce((m,e)=>qAdd(m,qUid(e.ord),e.qty),{}));
 let oqcLog=[];
@@ -756,7 +756,7 @@ return `<div class="lg"><span><i style="background:#2f9e5b"></i>空間足夠 &lt
 const LV={};{let v=10;for(const c of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){if(v%11===0)v++;LV[c]=v++}}
 const ISO=s=>{if(!/^[A-Z]{4}\d{7}$/.test(s))return false;let t=0;for(let i=0;i<10;i++)t+=(i<4?LV[s[i]]:+s[i])*2**i;return t%11%10===+s[10]};
 const warn=v=>v&&!ISO(v)?'櫃號格式或檢查碼不符，請確認':'';
-const save=()=>{try{localStorage.setItem('shipdash_v1',JSON.stringify({orders,prodLog,cap,zones,P,shipped,customers,vessels,invoices,prodLines,lcap,carriers,impLog,voided,oqcLog}))}catch(e){}};
+const save=()=>{try{localStorage.setItem('shipdash_v1',JSON.stringify({orders,prodLog,cap,zones,P,shipped,customers,vessels,invoices,prodLines,lcap,carriers,impLog,voided,oqcLog,partList}))}catch(e){}};
 const lg=(o,m)=>{o.log.unshift({t:new Date().toISOString().slice(0,16).replace('T',' '),m});o.log=o.log.slice(0,30)};
 const logHtml=o=>o.log.length?o.log.slice(0,8).map(l=>`<div class="lgl">${esc(tzT(l.t))}　${esc(l.m)}</div>`).join(''):'<div class="lgl">尚無紀錄</div>';
 const refLog=o=>{const e=document.getElementById('lgBox');if(e)e.innerHTML=logHtml(o)};
@@ -986,10 +986,10 @@ function syncOrder(o){const L=o.lines||[];o.qty=L.reduce((s,l)=>s+(+l.qty||0),0)
 const prodOf=(oid,part)=>prodLog.filter(e=>e.ord===oid&&sameP(e.part,part)).reduce((s,e)=>s+(+e.qty||0),0);
 const lineUse=c=>orders.reduce((s,o)=>s+(o.lines||[]).filter(l=>l.line===c).length,0)+prodLog.filter(e=>e.line===c).length;
 const ordFor=e=>e.ord?orders.find(o=>o.id===e.ord):orders.find(o=>o.cust===e.cust&&hasPart(o,e.part));
-const dlP=()=>`<datalist id="dlP">${[...new Set([...prodLines.flatMap(l=>l.parts||[]),...orders.flatMap(o=>(o.lines||[]).map(l=>l.part))].filter(Boolean))].map(p=>`<option value="${esc(p)}"></option>`).join('')}</datalist>`;
+const dlP=()=>`<datalist id="dlP">${partList.filter(p=>!p.off).map(p=>`<option value="${esc(p.no)}">${esc(p.name)}</option>`).join('')}</datalist>`;
 function lineOpts(part,cur){const c=prodLines.filter(x=>!x.off&&part&&canMake(x,part));let h='<option value="">請選擇…</option>'+c.map(x=>`<option value="${esc(x.code)}" ${x.code===cur?'selected':''}>${esc(x.code)}${x.name?' '+esc(x.name):''}</option>`).join('');if(cur&&!c.some(x=>x.code===cur))h+=`<option value="${esc(cur)}" selected>${esc(cur)}（不在可生產清單）</option>`;return h}
-function lrow(l,i,w,oid){const lu=w==='nf'?qU(nf):qUid(oid),pr=oid&&!LITE?prodOf(oid,l.part):0,lock=pr>0,cand=prodLines.filter(x=>!x.off&&l.part&&canMake(x,l.part));
-return `<div class="oc"><div class="h"><span>料號 ${i+1}${lock?` <span class="r">（已產出 ${pr} ${lu}）</span>`:''}</span>${lock?'':`<button class="btn" data-ldel data-lw="${w}" data-li="${i}">刪除</button>`}</div><div class="fm" style="margin-top:6px"><label>料號<input list="dlP" data-lf="part" data-lw="${w}" data-li="${i}" value="${esc(l.part||'')}" ${lock?'disabled':''}></label><label>數量（${lu}）<input type="number" min="${lock?pr:1}" data-lf="qty" data-lw="${w}" data-li="${i}" value="${esc(l.qty)}"></label><label class="w">品名（出貨內容）<input data-lf="name" data-lw="${w}" data-li="${i}" value="${esc(l.name||'')}"></label>${LITE?'':`<label class="w">產線<select data-lf="line" data-lw="${w}" data-li="${i}">${lineOpts(l.part,l.line)}</select></label>`}${!LITE&&l.part&&!cand.length?'<div class="lgl w">此料號尚未設定可生產的產線，請到「產線維護」新增</div>':''}</div></div>`}
+function lrow(l,i,w,oid){const lu=w==='nf'?qU(nf):qUid(oid),pr=oid&&!LITE?prodOf(oid,l.part):0,lock=pr>0,cand=prodLines.filter(x=>!x.off&&l.part&&canMake(x,l.part)),pe=l.part?partErr([l],oid?(orders.find(x=>x.id===oid)||{}).lines:[]):'';
+return `<div class="oc"><div class="h"><span>料號 ${i+1}${lock?` <span class="r">（已產出 ${pr} ${lu}）</span>`:''}</span>${lock?'':`<button class="btn" data-ldel data-lw="${w}" data-li="${i}">刪除</button>`}</div><div class="fm" style="margin-top:6px"><label>料號<input list="dlP" data-lf="part" data-lw="${w}" data-li="${i}" value="${esc(l.part||'')}" ${lock?'disabled':''}></label><label>數量（${lu}）<input type="number" min="${lock?pr:1}" data-lf="qty" data-lw="${w}" data-li="${i}" value="${esc(l.qty)}"></label><label class="w">品名（依料號維護帶入，不可修改）<input value="${esc((partOf(l.part)||{}).name||'')}" disabled></label>${pe?`<div class="lgl w" style="color:var(--ship)">${esc(pe)}</div>`:''}${LITE?'':`<label class="w">產線<select data-lf="line" data-lw="${w}" data-li="${i}">${lineOpts(l.part,l.line)}</select></label>`}${!LITE&&l.part&&!cand.length?'<div class="lgl w">此料號尚未設定可生產的產線，請到「產線維護」新增</div>':''}</div></div>`}
 const newNf=()=>({id:'',cust:'',ship:'',rdy:'',mode:'海運',note:'',dest:'',lines:[{id:uid(),part:'',name:'',qty:'',line:''}]});
 function ordForm(){if(!nf)nf=newNf();const tot=nf.lines.reduce((s,l)=>s+(+l.qty||0),0);
 return `<div class="card"><b>新增發貨單</b><div class="fm" style="margin-top:8px"><label>發貨單號<input id="fi" data-nh="id" value="${esc(nf.id)}"></label><label>對應客戶<input id="fc" data-nh="cust" list="dlC" autocomplete="off" value="${esc(nf.cust)}"></label><label>出貨日<input id="fs" type="date" data-nh="ship" value="${esc(nf.ship)}"></label>${LITE?`<label>預計備齊日<input id="fr" type="date" data-nh="rdy" value="${esc(nf.rdy||'')}"></label>`:''}<label${LITE?' class="w"':''}>運輸方式<select id="fx" data-nh="mode">${['海運','空運','陸運','快遞'].map(t=>`<option ${nf.mode===t?'selected':''}>${t}</option>`).join('')}</select></label><label class="w">備註（注意事項）<input id="fn" data-nh="note" value="${esc(nf.note)}"></label><label class="w">收貨地點<select id="fd" data-nh="dest">${destOpts(custOf(nf.cust),nf.dest)}</select></label>${dlC()}${dlP()}</div><b style="display:block;margin:10px 0 6px">料號明細（合計 ${tot} ${qU(nf)}）</b>${nf.lines.map((l,i)=>lrow(l,i,'nf','')).join('')}<button class="btn" data-ladd data-lw="nf" style="width:100%">新增料號</button><button class="btn p" id="add" style="width:100%;margin-top:8px">加入發貨單</button></div>`}
@@ -1003,6 +1003,22 @@ const missLines=()=>[...new Set([...orders.flatMap(o=>(o.lines||[]).map(l=>l.lin
 function plView(){const tot=UNITS.reduce((m,u)=>qAdd(m,u,prodLines.filter(l=>!l.off).reduce((s,l)=>s+(+l[UCF[u]]||0),0)),{}),miss=missLines();
 const list=[...prodLines].sort((a,b)=>a.code.localeCompare(b.code)).map(l=>`<div class="oc"><div class="h"><span>${esc(l.code)}${l.name?'｜'+esc(l.name):''}</span>${l.off?'<span class="st s-late">停用</span>':''}</div><div class="r">日產出 ${UNITS.map(u=>(+l[UCF[u]]||0)+' '+u).join('・')}｜使用 ${lineUse(l.code)} 筆</div><div>${(l.parts||[]).map(p=>`<span class="chip">${esc(p)}</span>`).join('')||'<span class="lgl">尚未設定可生產料號</span>'}</div><div style="text-align:right;margin-top:4px"><button class="btn" data-pledit="${esc(l.id)}">編輯</button></div></div>`).join('');
 return `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>產線維護</b><button class="btn p" id="plNew">新增產線</button></div><div class="card" style="font-size:13px;color:var(--mut)">啟用產線日產出合計 <b style="color:var(--ink)">${UNITS.filter(u=>tot[u]).map(u=>tot[u]+' '+u+'／日').join('・')||'—'}</b>。每條產線依自己的日產出，各自排程（全年無休）；板、箱、件的日產出分開設定，排程時依發貨單的數量單位各自計算；可在「產線產出」頁下方的各產線產出，選擇日期後逐日修改某條產線當天的產能。</div>${miss.length?`<div class="card" style="font-size:13px">現有資料中有 ${miss.length} 個產線代號尚未建立主檔：${esc(miss.join('、'))} <button class="btn" id="plImp" style="margin-left:6px">一次建立</button></div>`:''}${list||'<div class="card">尚無產線，請按「新增產線」。</div>'}`}
+/* ===== 料號維護：品名以這裡為準，發貨單明細的品名由此帶入 ===== */
+const partOf=no=>(partList||[]).find(p=>sameP(p.no,no));
+const partUse=no=>[...orders,...voided].filter(o=>(o.lines||[]).some(l=>sameP(l.part,no))).length;
+const partSync=()=>[...orders,...voided].forEach(o=>{(o.lines||[]).forEach(l=>{const p=partOf(l.part);if(p)l.name=p.name});if(o.lines)syncOrder(o)});
+/* 開啟時補齊：第一次由發貨單與產線維護整理，之後只補發貨單用到但主檔沒有的料號；品名採出貨日最新且有填的那一張 */
+function partInit(){const first=!Array.isArray(partList);if(first)partList=[];const had=new Set(partList.map(p=>p.id));
+const add=(no,name)=>{no=String(no||'').trim();if(!no)return;let p=partOf(no);if(!p){p={id:uid(),no,name:'',off:false};partList.push(p)}if(!had.has(p.id)&&!p.name)p.name=String(name||'').trim()};
+[...orders,...voided].sort((a,b)=>String(b.ship||'').localeCompare(String(a.ship||''))).forEach(o=>(o.lines||[]).forEach(l=>add(l.part,l.name)));
+if(first)prodLines.forEach(l=>(l.parts||[]).forEach(no=>add(no,'')));partSync()}
+/* 發貨單明細的料號必須在主檔內；停用的料號只有原本就在這張單上才能保留 */
+function partErr(ls,old){const no=ls.filter(l=>!partOf(l.part)).map(l=>l.part);if(no.length)return'料號 '+no.join('、')+' 不存在，請先到「料號維護」新增';
+const off=ls.filter(l=>partOf(l.part).off&&!(old||[]).some(x=>sameP(x.part,l.part))).map(l=>l.part);return off.length?'料號 '+off.join('、')+' 已停用，不能選用':''}
+function partView(){const q=ptq.trim().toLowerCase(),list=[...partList].filter(p=>!q||(p.no+' '+p.name).toLowerCase().includes(q)).sort((a,b)=>a.no.localeCompare(b.no)).map(p=>`<div class="oc"><div class="h"><span>${esc(p.no)}${p.name?'｜'+esc(p.name):''}</span>${p.off?'<span class="st s-late">停用</span>':''}</div><div class="r">使用 ${partUse(p.no)} 張發貨單</div><div style="text-align:right;margin-top:4px"><button class="btn" data-ptedit="${esc(p.id)}">編輯</button></div></div>`).join('');
+return `<div class="card" style="display:flex;gap:6px;flex-wrap:wrap"><input id="ptq" placeholder="搜尋料號、品名" value="${esc(ptq)}" style="flex:1;min-width:140px;font:inherit;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn p" id="ptNew">新增料號</button></div><div class="card" style="font-size:13px;color:var(--mut)">發貨單只能選用這裡的料號，品名也以這裡為準。已被發貨單使用的料號不能修改料號或刪除，可改為停用。</div>${list||(partList.length?'<div class="card">沒有符合的料號。</div>':'<div class="card">尚無料號，請按「新增料號」。</div>')}`}
+function partEditor(){const d=ptD,orig=partList.find(x=>x.id===d.id),used=orig?partUse(orig.no):0;
+return `<div class="mo" data-pto><div class="md"><div style="display:flex;justify-content:space-between;align-items:center"><b>${d.isNew?'新增料號':'編輯料號'}</b><button class="btn" data-ptc>取消</button></div><div class="fm" style="margin-top:8px"><label>料號（必填）<input data-ptf="no" value="${esc(d.no)}" ${used?'disabled':''}></label><label>狀態<select data-ptf="off"><option value="0" ${!d.off?'selected':''}>啟用</option><option value="1" ${d.off?'selected':''}>停用</option></select></label><label class="w">品名<input data-ptf="name" value="${esc(d.name||'')}"></label></div>${used?`<div class="lgl">此料號已被 ${used} 張發貨單使用（含已作廢），料號不可修改，也不能刪除；修改品名會同步更新這些發貨單</div>`:''}<div style="display:flex;gap:6px;margin-top:12px"><button class="btn p" id="ptSave" style="flex:1">儲存</button>${!d.isNew&&!used?'<button class="btn" id="ptDel">刪除料號</button>':''}</div></div></div>`}
 let vq='';
 function carView(){const q=vq.trim().toLowerCase(),list=[...carriers].filter(c=>!q||[c.name,c.contact,c.tel,CKN[c.kind]||c.kind].join(' ').toLowerCase().includes(q)).sort((a,b)=>(a.kind+a.name).localeCompare(b.kind+b.name)).map(c=>`<div class="oc"><div class="h"><span>${esc(c.name)}</span><span>${c.off?'<span class="st s-late">停用</span> ':''}<span class="chip">${esc(CKN[c.kind]||c.kind)}</span></span></div><div class="r">${esc([c.contact,c.tel].filter(Boolean).join('｜')||'未填聯絡資料')}｜使用 ${carUse(c.id)} 張發貨單</div><div style="text-align:right;margin-top:4px"><button class="btn" data-caredit="${esc(c.id)}">編輯</button></div></div>`).join('');
 return `<div class="card" style="display:flex;gap:6px;flex-wrap:wrap"><input id="vq" placeholder="搜尋業者名稱、聯絡人、電話、類別" value="${esc(vq)}" style="flex:1;min-width:140px;font:inherit;padding:7px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"><button class="btn p" id="carNew">新增業者</button></div><div class="card" style="font-size:13px;color:var(--mut)">海運、空運選擇「承攬業者」，快遞選擇「快遞業者」，陸運選擇「陸運業者」。業者在「關務」頁指定。已被發貨單使用的業者不能刪除，也不能改類別，可改為停用。</div>${list||(carriers.length?'<div class="card">沒有符合的業者。</div>':'<div class="card">尚無業者，請按「新增業者」。</div>')}`}
@@ -1464,7 +1480,7 @@ const custs=[...new Set(orders.map(o=>o.cust).filter(Boolean))].sort(),parts=[..
 const filt=`<div class="card"><b>查詢</b><div class="fm" style="margin-top:8px"><label>出貨日（起）<input type="date" data-qf="from" value="${esc(qf.from)}"></label><label>出貨日（迄）<input type="date" data-qf="to" value="${esc(qf.to)}"></label>${sel('cust','客戶',custs.map(c=>[c,c]))}${sel('part','料號',parts.map(c=>[c,c]))}${sel('type','出貨類型',Object.keys(TP).map(k=>[k,TP[k].nm]))}${sel('car','物流業者',carriers.map(c=>[c.id,c.name+'（'+(CKN[c.kind]||c.kind)+'）']))}<label>狀態<select data-qf="st">${Object.keys(QST).map(k=>`<option value="${k}" ${qf.st===k?'selected':''}>${QST[k]}</option>`).join('')}</select></label><label>關鍵字<input data-qf="kw" value="${esc(qf.kw)}" placeholder="單號、SO、櫃號、航班…"></label></div><div style="margin-top:8px"><button class="btn" id="qClr">清除條件</button></div><div class="lgl" style="margin-top:8px">顯示欄位</div><div class="qxcols">${QCOL.map(c=>`<label class="chip"><input type="checkbox" data-qc="${c[0]}" ${qc.has(c[0])?'checked':''}> ${c[1]}</label>`).join('')}</div></div>`;
 const sum=`<div class="qxsum"><b>查詢結果 ${rows.length} 張，合計 ${qTxt(rows.reduce((m,o)=>qAdd(m,qU(o),o.qty),{}))||0}</b><span class="lgl hlp">點欄位標題可排序</span><span style="flex:1"></span><button class="btn" id="qCsv" ${rows.length?'':'disabled'}>匯出查詢結果（CSV）</button></div>`;
 const tbl=`<div class="rptw qxw"><table class="rpt qxt"><thead><tr>${cols.map(c=>`<th data-qs="${c[0]}" class="${typeof c[2](rows[0]||orders[0]||{lines:[]})==='number'?'n':''}">${c[1]}${qs.k===c[0]?(qs.dir>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${rows.map(o=>`<tr>${cols.map(c=>{const v=c[2](o);return `<td class="${typeof v==='number'?'n':''}">${c[0]==='id'?`<span data-qgo="${esc(o.id)}" style="cursor:pointer;text-decoration:underline dotted">${esc(v)}</span>`:esc(v)}</td>`}).join('')}</tr>`).join('')||`<tr><td colspan="${cols.length}" class="lgl">沒有符合條件的發貨單</td></tr>`}</tbody></table></div>`;
-const exp=`<div class="card"><b>匯出全部資料（Excel）</b><div class="lgl hlp" style="margin:4px 0 8px">一個 Excel 檔，每張資料表一個工作表：發貨單、料號明細、關務、運輸紀錄、${LITE?'':'產線產出、儲區明細、儲區總覽、已出貨紀錄、'}客戶與收貨地點、物流業者、${LITE?'':'產線、'}修改紀錄、匯出資訊。</div><label style="font-size:13px;display:block;margin-bottom:8px"><input type="checkbox" id="qScope" ${qAll?'checked':''}> 只匯出符合目前查詢條件的發貨單（含其明細、關務、運輸紀錄${LITE?'':'、產出、儲區'}與修改紀錄；主檔一律全部匯出）</label><button class="btn p" id="qXlsx">匯出 Excel</button></div>`;
+const exp=`<div class="card"><b>匯出全部資料（Excel）</b><div class="lgl hlp" style="margin:4px 0 8px">一個 Excel 檔，每張資料表一個工作表：發貨單、料號明細、關務、運輸紀錄、${LITE?'':'產線產出、儲區明細、儲區總覽、已出貨紀錄、'}客戶與收貨地點、物流業者、料號、${LITE?'':'產線、'}修改紀錄、匯出資訊。</div><label style="font-size:13px;display:block;margin-bottom:8px"><input type="checkbox" id="qScope" ${qAll?'checked':''}> 只匯出符合目前查詢條件的發貨單（含其明細、關務、運輸紀錄${LITE?'':'、產出、儲區'}與修改紀錄；主檔一律全部匯出）</label><button class="btn p" id="qXlsx">匯出 Excel</button></div>`;
 const bk=`<div class="card"><b>備份與還原</b><div class="lgl hlp" style="margin:4px 0 8px">備份檔（.json）包含系統全部資料與設定，可用來換電腦或在資料遺失時還原。目前不含貨櫃照片與關務附件檔案；還原時，若本機已有同一張單同一筆貨櫃的照片，會保留下來。</div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn p" id="qBak">下載完整備份</button><label class="btn" style="display:inline-block">從備份檔還原…<input type="file" id="qRes" accept=".json,application/json" hidden></label></div></div>`;
 return `<div class="qx">${filt}${sum}${tbl}<div class="rpg2" style="margin-top:10px">${exp}${bk}</div><div style="margin-top:10px">${impView()}</div></div>`}
 const qCsvTxt=(head,rows)=>'\ufeff'+[head,...rows].map(r=>r.map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
@@ -1484,6 +1500,7 @@ add('儲區總覽',['儲區','性質','用途','尺寸','容量（板）','板�
 add('已出貨紀錄',['時間','單號','數量','單位','來源產出'],shipped.filter(x=>inS(x.ord)).map(x=>{const e=prodLog.find(y=>y.id===x.pr);return[tzT(x.t),x.ord||'',x.n,qUid(x.ord),e?prLabel(e):'']}));
 add('客戶與收貨地點',['簡寫','全名','統編／客戶編號','聯絡人','電話','Email','狀態','收貨地點','地點運輸方式','地址','要求標籤','出貨要求備註'],customers.flatMap(c=>{const base=[c.abbr,c.name||'',c.taxId||'',c.contact||'',c.tel||'',c.mail||'',c.off?'停用':'啟用'];return(c.dests&&c.dests.length)?c.dests.map(d=>[...base,d.name||'',d.mode||'',d.addr||'',(d.tags||[]).join('、'),d.note||'']):[[...base,'','','','','']]}));
 add('物流業者',['名稱','類別','聯絡人','電話','狀態','使用張數'],carriers.map(c=>[c.name,CKN[c.kind]||c.kind,c.contact||'',c.tel||'',c.off?'停用':'啟用',carUse(c.id)]));
+add('料號',['料號','品名','狀態','使用張數'],partList.map(p=>[p.no,p.name,p.off?'停用':'啟用',partUse(p.no)]));
 add('產線',['代號','名稱','日產出(板)','日產出(箱)','日產出(件)','狀態','可生產料號'],prodLines.map(l=>[l.code,l.name||'',+l.cap||0,+l.capB||0,+l.capJ||0,l.off?'停用':'啟用',(l.parts||[]).join('、')]));
 add('修改紀錄',['單號','時間','內容'],os.flatMap(o=>(o.log||[]).map(l=>[o.id,tzT(l.t),l.m])));
 add('匯出資訊',['項目','內容'],[['匯出時間',tzL(Date.now())+'（'+tzNm()+'）'],['範圍',scoped?'符合查詢條件的發貨單':'全部資料'],['查詢條件',scoped?qFilterTxt():'—'],['發貨單張數',os.length],['說明','修改紀錄每張單只保留最近 30 筆；已刪除的資料不會匯出；貨櫃照片與關務附件檔案不在此檔']]);
@@ -1492,9 +1509,9 @@ function qExportXlsx(){const scoped=qAll,SH=qSheets(scoped),tag=scoped?'查詢�
 if(typeof XLSX==='undefined'||!XLSX.utils){SH.forEach((s,i)=>setTimeout(()=>qDl(`出貨排程系統_${tag}_${s.nm}_${todayS()}.csv`,new Blob([qCsvTxt(s.head,s.rows)],{type:'text/csv;charset=utf-8'})),i*300));return}
 const wb=XLSX.utils.book_new();SH.forEach(s=>{const ws=XLSX.utils.aoa_to_sheet([s.head,...s.rows]);ws['!cols']=s.head.map((hd,i)=>({wch:Math.min(40,Math.max(String(hd).length*2+2,...s.rows.slice(0,200).map(r=>{const v=String(r[i]==null?'':r[i]);return [...v].reduce((t,ch)=>t+(ch.charCodeAt(0)>255?2:1),0)+2})))}));XLSX.utils.book_append_sheet(wb,ws,s.nm)});
 XLSX.writeFile(wb,`出貨排程系統_${tag}_${todayS()}.xlsx`)}
-const BK_KEYS=['orders','prodLog','cap','zones','P','shipped','customers','vessels','invoices','prodLines','lcap','carriers','impLog','voided','oqcLog'];
-function qBackupObj(){const data={orders,prodLog,cap,zones,P,shipped,customers,vessels,invoices,prodLines,lcap,carriers,impLog,voided,oqcLog},d=JSON.parse(JSON.stringify(data));d.orders.forEach(o=>(o.ctrs||[]).forEach(c=>{c.photos=[]}));
-return{app:'shipdash',ver:1,at:new Date().toISOString(),photos:false,attachments:false,counts:{發貨單:d.orders.length,...(LITE?{}:{產線產出:d.prodLog.length}),客戶:d.customers.length,物流業者:d.carriers.length,...(LITE?{}:{產線:d.prodLines.length})},data:d}}
+const BK_KEYS=['orders','prodLog','cap','zones','P','shipped','customers','vessels','invoices','prodLines','lcap','carriers','impLog','voided','oqcLog','partList'];
+function qBackupObj(){const data={orders,prodLog,cap,zones,P,shipped,customers,vessels,invoices,prodLines,lcap,carriers,impLog,voided,oqcLog,partList},d=JSON.parse(JSON.stringify(data));d.orders.forEach(o=>(o.ctrs||[]).forEach(c=>{c.photos=[]}));
+return{app:'shipdash',ver:1,at:new Date().toISOString(),photos:false,attachments:false,counts:{發貨單:d.orders.length,...(LITE?{}:{產線產出:d.prodLog.length}),客戶:d.customers.length,物流業者:d.carriers.length,料號:d.partList.length,...(LITE?{}:{產線:d.prodLines.length})},data:d}}
 function qBackup(name){const b=qBackupObj();qDl(name||`出貨排程系統_備份_${todayS()}.json`,new Blob([JSON.stringify(b)],{type:'application/json'}))}
 function qRestore(file){const rd=new FileReader();rd.onload=async()=>{let b;try{b=JSON.parse(rd.result)}catch(e){toast('無法讀取：這不是有效的備份檔');return}
 if(!b||b.app!=='shipdash'||!b.data||!Array.isArray(b.data.orders)){toast('無法還原：這不是本系統的備份檔');return}
@@ -1538,26 +1555,26 @@ return `<div class="mo" data-mlo><div class="md"><div style="display:flex;justif
 /* ===== Excel 批次匯入：先檢查、預覽，全部正確才一起寫入；單號／簡寫／業者已存在一律視為錯誤 ===== */
 let imp=null,impLog=[];
 const IMP_T={
-order:{nm:'發貨單',sheets:{'發貨單':['單號','客戶','出貨日','運輸方式','出貨方式','收貨地點','備註','料號','品名','數量','產線']}},
+order:{nm:'發貨單',sheets:{'發貨單':['單號','客戶','出貨日','運輸方式','出貨方式','收貨地點','備註','料號','數量','產線']}},
 prod:{nm:'產線產出',sheets:{'產線產出':['日期','產線','料號','單號','數量']}},
-master:{nm:'主檔',sheets:{'客戶':['簡寫','全名','統編／客戶編號','聯絡人','電話','Email'],'收貨地點':['客戶簡寫','地點名稱','運輸方式','地址','要求標籤','出貨要求備註'],'物流業者':['名稱','類別','聯絡人','電話']}}};
-if(LITE){delete IMP_T.prod;IMP_T.order.sheets['發貨單']=['單號','客戶','出貨日','備齊日','運輸方式','出貨方式','收貨地點','備註','料號','品名','數量']}
+master:{nm:'主檔',sheets:{'客戶':['簡寫','全名','統編／客戶編號','聯絡人','電話','Email'],'收貨地點':['客戶簡寫','地點名稱','運輸方式','地址','要求標籤','出貨要求備註'],'物流業者':['名稱','類別','聯絡人','電話'],'料號':['料號','品名']}}};
+if(LITE){delete IMP_T.prod;IMP_T.order.sheets['發貨單']=['單號','客戶','出貨日','備齊日','運輸方式','出貨方式','收貨地點','備註','料號','數量']}
 const IMP_REQ={'單號':1,'客戶':1,'出貨日':1,'運輸方式':1,'出貨方式':1,'料號':1,'數量':1,'產線':1,'日期':1,'簡寫':1,'客戶簡寫':1,'地點名稱':1,'名稱':1,'類別':1};
 function impTemplate(k){const t=IMP_T[k],wb=XLSX.utils.book_new();Object.entries(t.sheets).forEach(([nm,hd])=>{const ws=XLSX.utils.aoa_to_sheet([hd]);ws['!cols']=hd.map(x=>({wch:Math.max(10,x.length*2+4)}));XLSX.utils.book_append_sheet(wb,ws,nm)});
 const lines=prodLines.filter(l=>!l.off).map(l=>l.code+'（'+((l.parts||[]).join('、')||'未設定料號')+'）').join('；')||'尚無產線';
-const help=[['欄位','說明'],...Object.entries(t.sheets).flatMap(([nm,hd])=>hd.map(x=>[nm+'｜'+x+(IMP_REQ[x]?'（必填）':''),impHelp(x,lines)]))];
+const help=[['欄位','說明'],...Object.entries(t.sheets).flatMap(([nm,hd])=>hd.map(x=>[nm+'｜'+x+(IMP_REQ[x]?'（必填）':''),nm==='料號'&&x==='料號'?'不可和已有料號重複':impHelp(x,lines)]))];
 help.push([],['注意','資料從第 2 列開始填寫，第 1 列標題不要修改。只要有一筆錯誤，整批都不會匯入。']);
 if(k==='order')help.push(['範例','同一張發貨單有 2 個料號時，寫 2 列，單號相同；客戶、出貨日、運輸方式、出貨方式、收貨地點、備註要一致。']);
 const hs=XLSX.utils.aoa_to_sheet(help);hs['!cols']=[{wch:28},{wch:90}];XLSX.utils.book_append_sheet(wb,hs,'填寫說明');XLSX.writeFile(wb,`匯入範本_${t.nm}.xlsx`)}
-function impHelp(x,lines){return({'單號':'不可和系統內已有的單號重複','客戶':'必須是「客戶維護」裡已建立的簡寫或全名','出貨日':'日期，例如 2026-12-28','備齊日':'可空白；貨物預計全部備齊的日期，例如 2026-12-25','日期':'日期，例如 2026-12-28','運輸方式':'海運、空運、快遞、陸運','出貨方式':'海運：整櫃、併櫃；空運：整板、散箱；快遞：散箱；陸運：整車、散貨','收貨地點':'可空白；填寫時必須是該客戶已建立的收貨地點名稱','數量':'正整數。單位依出貨方式：整櫃、併櫃、整板、整車＝板；空運散箱、快遞散箱＝箱；陸運散貨＝件（舊範本的「板數」欄也可以）','產線':'必須是啟用中、而且能生產該料號的產線。目前：'+lines,'料號':LITE?'同一張發貨單的料號不可重複':'產出的料號必須在該發貨單的明細裡','簡寫':'不可和已有客戶重複','客戶簡寫':'系統內已有，或同一個檔案「客戶」工作表裡的客戶','地點名稱':'同一客戶的地點名稱不可重複','要求標籤':'可空白；多個用「、」分隔，可用：'+TAGS.join('、'),'名稱':'不可和已有業者重複','類別':'承攬業者、快遞業者、陸運業者'})[x]||'可空白'}
+function impHelp(x,lines){return({'單號':'不可和系統內已有的單號重複','客戶':'必須是「客戶維護」裡已建立的簡寫或全名','出貨日':'日期，例如 2026-12-28','備齊日':'可空白；貨物預計全部備齊的日期，例如 2026-12-25','日期':'日期，例如 2026-12-28','運輸方式':'海運、空運、快遞、陸運','出貨方式':'海運：整櫃、併櫃；空運：整板、散箱；快遞：散箱；陸運：整車、散貨','收貨地點':'可空白；填寫時必須是該客戶已建立的收貨地點名稱','數量':'正整數。單位依出貨方式：整櫃、併櫃、整板、整車＝板；空運散箱、快遞散箱＝箱；陸運散貨＝件（舊範本的「板數」欄也可以）','產線':'必須是啟用中、而且能生產該料號的產線。目前：'+lines,'料號':(LITE?'':'產出的料號必須在該發貨單的明細裡；')+'發貨單的料號必須是「料號維護」裡啟用中的料號，同一張單不可重複。品名會自動帶入','簡寫':'不可和已有客戶重複','客戶簡寫':'系統內已有，或同一個檔案「客戶」工作表裡的客戶','地點名稱':'同一客戶的地點名稱不可重複','要求標籤':'可空白；多個用「、」分隔，可用：'+TAGS.join('、'),'名稱':'不可和已有業者重複','類別':'承攬業者、快遞業者、陸運業者'})[x]||'可空白'}
 const impDate=v=>{if(typeof v==='number'&&v>20000&&v<80000)return S(Math.floor(v)-25569);if(v instanceof Date&&!isNaN(v))return S(Math.floor((v.getTime()-v.getTimezoneOffset()*6e4)/864e5));const m=/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(String(v||'').trim());if(!m)return null;const t=`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;return S(D(t))===t?t:null};
 const impInt=v=>{const s=String(v==null?'':v).trim();return /^\d+(\.0+)?$/.test(s)&&+s>=1?Math.floor(+s):null};
 const impTxt=v=>String(v==null?'':v).trim();
 async function impRead(file){imp={file:file.name,kind:'',errs:[],warns:[],rows:[],summary:'',apply:null};
 if(!/\.xlsx$/i.test(file.name)){imp.errs.push(['—','—','—','只接受 .xlsx 檔；含巨集的 .xlsm 與其他格式不支援']);render();return}
 let wb;try{wb=XLSX.read(new Uint8Array(await file.arrayBuffer()),{type:'array'})}catch(e){imp.errs.push(['—','—','—','無法讀取這個檔案：'+e.message]);render();return}
-const names=wb.SheetNames,kind=names.includes('發貨單')?'order':!LITE&&names.includes('產線產出')?'prod':(names.includes('客戶')||names.includes('物流業者')||names.includes('收貨地點'))?'master':'';
-if(!kind){imp.errs.push(['—','—','—','找不到範本的工作表（發貨單'+(LITE?'':'、產線產出')+'，或客戶／收貨地點／物流業者），請使用下載的範本']);render();return}
+const names=wb.SheetNames,kind=names.includes('發貨單')?'order':!LITE&&names.includes('產線產出')?'prod':(names.includes('客戶')||names.includes('物流業者')||names.includes('收貨地點')||names.includes('料號'))?'master':'';
+if(!kind){imp.errs.push(['—','—','—','找不到範本的工作表（發貨單'+(LITE?'':'、產線產出')+'，或客戶／收貨地點／物流業者／料號），請使用下載的範本']);render();return}
 imp.kind=kind;const data={};
 for(const [nm,hd] of Object.entries(IMP_T[kind].sheets)){if(!names.includes(nm))continue;const a=XLSX.utils.sheet_to_json(wb.Sheets[nm],{header:1,raw:true,defval:''}),head=(a[0]||[]).map(impTxt).map(x=>x==='板數'?'數量':x);
 const miss=hd.filter(x=>x!=='備齊日'&&!head.includes(x));if(miss.length){imp.errs.push([nm,1,miss.join('、'),'標題列缺少欄位，請使用下載的範本']);continue}
@@ -1574,10 +1591,10 @@ const ship=impDate(r0['出貨日']);if(!ship)E(r0,'出貨日','日期格式不�
 const md=impTxt(r0['運輸方式']),pk=impTxt(r0['出貨方式']);if(!MODES.includes(md))E(r0,'運輸方式','必須是：'+MODES.join('、'));else if(!PACKS[md].includes(pk))E(r0,'出貨方式',`${md}只能選：${PACKS[md].join('、')}`);
 let dest='';const dn=impTxt(r0['收貨地點']);if(dn&&c){const d=c.dests.find(x=>x.name===dn);if(!d)E(r0,'收貨地點',`客戶「${c.abbr}」沒有這個收貨地點`);else dest=d.id}
 const seen=new Set(),lines=[];rs.forEach(r=>{const part=impTxt(r['料號']),q=impInt(r['數量']),ln=impTxt(r['產線']);
-if(!part)E(r,'料號','必填');else if(seen.has(part.toLowerCase()))E(r,'料號',`同一張單的料號 ${part} 重複`);seen.add(part.toLowerCase());
+if(!part)E(r,'料號','必填');else if(seen.has(part.toLowerCase()))E(r,'料號',`同一張單的料號 ${part} 重複`);else{const er=partErr([{part}]);if(er)E(r,'料號',er)}seen.add(part.toLowerCase());const pm=partOf(part)||{no:part,name:''};
 if(q===null)E(r,'數量','必須是正整數');
 if(!LITE){const L=prodLines.find(x=>x.code===ln);if(!ln)E(r,'產線','必填');else if(!L||L.off)E(r,'產線',`產線「${ln}」不存在或已停用`);else if(part&&!canMake(L,part))E(r,'產線',`產線 ${ln} 不能生產 ${part}（請先到「產線維護」設定）`)}
-lines.push({id:uid(),part,name:impTxt(r['品名']),qty:q||0,line:ln})});
+lines.push({id:uid(),part:pm.no,name:pm.name,qty:q||0,line:ln})});
 out.push({id,cust:c?c.abbr:impTxt(r0['客戶']),ship,rdy:rdy||'',mode:md,pack:pk,dest,note:impTxt(r0['備註']),lines})});
 const nl=out.reduce((s,o)=>s+o.lines.length,0),tq=out.reduce((s,o)=>s+o.lines.reduce((t,l)=>t+l.qty,0),0);
 imp.summary=`發貨單 ${out.length} 張、料號明細 ${nl} 筆、合計 ${qTxt(out.reduce((m,o)=>qAdd(m,qU(o),o.lines.reduce((t,l)=>t+l.qty,0)),{}))||0}`;imp.rows=[['單號','客戶','出貨日',...(LITE?['備齊日']:[]),'出貨類型','料號明細','數量'],...out.map(o=>[o.id,o.cust,o.ship||'',...(LITE?[o.rdy||'未填']:[]),MODES.includes(o.mode)&&PACKS[o.mode].includes(o.pack)?TP[tpKey(o.mode,o.pack)].nm:'',o.lines.map(l=>`${l.part} ${l.qty}${qU(o)}${LITE?'':'（'+l.line+'）'}`).join('、'),o.lines.reduce((t,l)=>t+l.qty,0)+' '+qU(o)])];
@@ -1593,8 +1610,8 @@ if(o&&l&&q){const k=o.id+'|'+l.part.toLowerCase(),tot=(add.get(k)||prodOf(o.id,l
 out.push({ord:oid,part:l?l.part:part,line:ln,cust:o?o.cust:'',date:dt,qty:q||0})});
 imp.summary=`產線產出 ${out.length} 筆、合計 ${qTxt(out.reduce((m,x)=>qAdd(m,qUid(x.ord),x.qty),{}))||0}`;imp.rows=[['日期','產線','料號','單號','數量'],...out.map(x=>[x.date||'',x.line,x.part,x.ord,x.qty+' '+qUid(x.ord)])];
 imp.apply=()=>{out.forEach(x=>prodLog.push({id:uid(),...x}));return imp.summary}}
-function impMaster(data){const cs=data['客戶']||[],ds=data['收貨地點']||[],vs=data['物流業者']||[],E=(s,r,f,m)=>imp.errs.push([s,r._r,f,m]);
-if(!cs.length&&!ds.length&&!vs.length){imp.errs.push(['—','—','—','三個工作表都沒有資料']);return}
+function impMaster(data){const cs=data['客戶']||[],ds=data['收貨地點']||[],vs=data['物流業者']||[],ps=data['料號']||[],E=(s,r,f,m)=>imp.errs.push([s,r._r,f,m]);
+if(!cs.length&&!ds.length&&!vs.length&&!ps.length){imp.errs.push(['—','—','—','四個工作表都沒有資料']);return}
 const nc=[],seenC=new Set();cs.forEach(r=>{const a=impTxt(r['簡寫']);if(!a){E('客戶',r,'簡寫','必填');return}const k=a.toLowerCase();
 if(customers.some(c=>c.abbr.toLowerCase()===k))E('客戶',r,'簡寫',`客戶「${a}」已存在，不匯入`);else if(seenC.has(k))E('客戶',r,'簡寫',`檔案內重複：${a}`);seenC.add(k);
 nc.push({id:uid(),abbr:a,name:impTxt(r['全名']),taxId:impTxt(r['統編／客戶編號']),contact:impTxt(r['聯絡人']),tel:impTxt(r['電話']),mail:impTxt(r['Email']),off:false,dests:[]})});
@@ -1607,15 +1624,16 @@ nd.push({abbr:a,d:{id:uid(),name:n,addr:impTxt(r['地址']),mode:md,tags,note:im
 const nv=[],seenV=new Set(),KIND={'承攬業者':'承攬','快遞業者':'快遞','陸運業者':'陸運','承攬':'承攬','快遞':'快遞','陸運':'陸運'};vs.forEach(r=>{const n=impTxt(r['名稱']),kd=KIND[impTxt(r['類別'])];if(!n){E('物流業者',r,'名稱','必填');return}const k=n.toLowerCase();
 if(carriers.some(c=>c.name.toLowerCase()===k))E('物流業者',r,'名稱',`業者「${n}」已存在，不匯入`);else if(seenV.has(k))E('物流業者',r,'名稱',`檔案內重複：${n}`);seenV.add(k);
 if(!kd)E('物流業者',r,'類別','必須是：承攬業者、快遞業者、陸運業者');nv.push({id:uid(),name:n,kind:kd||'承攬',contact:impTxt(r['聯絡人']),tel:impTxt(r['電話']),off:false})});
-imp.summary=`客戶 ${nc.length} 位、收貨地點 ${nd.length} 個、物流業者 ${nv.length} 家`;imp.rows=[['類別','名稱','內容'],...nc.map(c=>['客戶',c.abbr,[c.name,c.contact,c.tel].filter(Boolean).join('｜')]),...nd.map(x=>['收貨地點',x.abbr+'｜'+x.d.name,[x.d.mode,x.d.addr,x.d.tags.join('、')].filter(Boolean).join('｜')]),...nv.map(v=>['物流業者',v.name,CKN[v.kind]+([v.contact,v.tel].filter(Boolean).length?'｜'+[v.contact,v.tel].filter(Boolean).join('｜'):'')])];
-imp.apply=()=>{nc.forEach(c=>customers.push(c));nd.forEach(x=>{const c=customers.find(y=>y.abbr.toLowerCase()===x.abbr.toLowerCase());if(c)c.dests.push(x.d)});nv.forEach(v=>carriers.push(v));return imp.summary}}
+const np=[],seenP=new Set();ps.forEach(r=>{const no=impTxt(r['料號']);if(!no){E('料號',r,'料號','必填');return}const k=no.toLowerCase();if(partOf(no))E('料號',r,'料號',`料號「${no}」已存在，不匯入`);else if(seenP.has(k))E('料號',r,'料號',`檔案內重複：${no}`);seenP.add(k);np.push({id:uid(),no,name:impTxt(r['品名']),off:false})});
+imp.summary=`客戶 ${nc.length} 位、收貨地點 ${nd.length} 個、物流業者 ${nv.length} 家、料號 ${np.length} 個`;imp.rows=[['類別','名稱','內容'],...nc.map(c=>['客戶',c.abbr,[c.name,c.contact,c.tel].filter(Boolean).join('｜')]),...nd.map(x=>['收貨地點',x.abbr+'｜'+x.d.name,[x.d.mode,x.d.addr,x.d.tags.join('、')].filter(Boolean).join('｜')]),...nv.map(v=>['物流業者',v.name,CKN[v.kind]+([v.contact,v.tel].filter(Boolean).length?'｜'+[v.contact,v.tel].filter(Boolean).join('｜'):'')]),...np.map(p=>['料號',p.no,p.name])];
+imp.apply=()=>{nc.forEach(c=>customers.push(c));nd.forEach(x=>{const c=customers.find(y=>y.abbr.toLowerCase()===x.abbr.toLowerCase());if(c)c.dests.push(x.d)});nv.forEach(v=>carriers.push(v));np.forEach(p=>partList.push(p));return imp.summary}}
 async function impCommit(){if(!imp||!imp.apply||imp.errs.length)return;const kind=IMP_T[imp.kind].nm,file=imp.file;if(!await cf(`確定匯入？\n${imp.summary}${imp.warns.length?'\n（另有 '+imp.warns.length+' 項警告）':''}`,'匯入'))return;
 const msg=imp.apply();impLog.unshift({t:locT(),kind,file,msg,warns:imp.warns.length});impLog=impLog.slice(0,100);imp=null;save();render();toast('匯入完成：'+msg)}
 function impView(){const tpl=Object.keys(IMP_T).map(k=>`<button class="btn" data-imt="${k}">下載${IMP_T[k].nm}範本</button>`).join(' ');
 let body='';if(imp){const er=imp.errs,wn=imp.warns,tb=(hd,rows)=>rpTable(hd.map((t,i)=>({t,f:r=>esc(r[i])})),rows);
 body=`<div class="card" style="margin-top:8px"><b>檢查結果｜${esc(imp.file)}${imp.kind?'（'+IMP_T[imp.kind].nm+'）':''}</b><div style="margin-top:6px">${er.length?`<b style="color:var(--ship)">有 ${er.length} 項錯誤，整批都不會匯入。請修正 Excel 後重新上傳。</b>`:`<b>可以匯入：${esc(imp.summary)}</b>`}${wn.length?`<div class="lgl">另有 ${wn.length} 項警告（不影響匯入，請確認）</div>`:''}</div>${er.length?tb(['工作表','列','欄位','問題'],er):''}${wn.length?tb(['工作表','列','欄位','警告'],wn):''}${!er.length&&imp.rows.length>1?`<div class="lgl" style="margin-top:8px">將匯入的資料</div>`+tb(imp.rows[0],imp.rows.slice(1)):''}<div style="display:flex;gap:6px;margin-top:8px"><button class="btn p" id="impGo" ${er.length||!imp.apply?'disabled':''}>確認匯入</button><button class="btn" id="impNo">取消</button></div></div>`}
 const log=impLog.length?rpTable([{t:'時間',f:x=>esc(tzT(x.t,1))},{t:'類別',f:x=>esc(x.kind)},{t:'檔案',f:x=>esc(x.file)},{t:'內容',f:x=>esc(x.msg)},{t:'警告',n:1,f:x=>x.warns}],impLog.slice(0,20)):'<div class="lgl">尚無匯入紀錄</div>';
-return `<div class="card"><b>批次匯入（Excel）</b><div class="lgl hlp" style="margin:4px 0 8px">先下載範本填寫，上傳後系統會逐列檢查；全部正確才能匯入，而且整批一起寫入。單號、客戶簡寫、業者名稱已存在的資料一律視為錯誤，不會覆蓋。建議匯入順序：主檔 → 發貨單${LITE?'':' → 產線產出'}。</div><div style="display:flex;gap:6px;flex-wrap:wrap">${tpl}<label class="btn p" style="display:inline-block">上傳 Excel 檢查…<input type="file" id="impFile" accept=".xlsx" hidden></label></div>${body}<b style="display:block;margin:12px 0 0;font-size:13px">匯入紀錄（最近 20 次）</b>${log}</div>`}
+return `<div class="card"><b>批次匯入（Excel）</b><div class="lgl hlp" style="margin:4px 0 8px">先下載範本填寫，上傳後系統會逐列檢查；全部正確才能匯入，而且整批一起寫入。單號、客戶簡寫、業者名稱、料號已存在的資料一律視為錯誤，不會覆蓋。建議匯入順序：主檔 → 發貨單${LITE?'':' → 產線產出'}。</div><div style="display:flex;gap:6px;flex-wrap:wrap">${tpl}<label class="btn p" style="display:inline-block">上傳 Excel 檢查…<input type="file" id="impFile" accept=".xlsx" hidden></label></div>${body}<b style="display:block;margin:12px 0 0;font-size:13px">匯入紀錄（最近 20 次）</b>${log}</div>`}
 
 /* 舊的 askBox 已改用 ask()（系統提醒小視窗） */
 /* ===== 行事曆頁：運輸方式／出貨方式篩選（只用在行事曆頁；不儲存，每次開啟回到「全部」） ===== */
@@ -1849,7 +1867,7 @@ go()});
 document.querySelectorAll('[data-cdundo]').forEach(b=>b.onclick=async()=>{if(!await cf('取消'+T(eo).ship[1]+(LITE?'？':'？已從儲區釋放的數量不會還原。'),'取消完成',1))return;const i=+b.dataset.cdundo,c=eo.ctrs[i];c.done=false;lg(eo,T(eo).unit+(i+1)+' 取消完成');save();render()});
 }
 document.querySelectorAll('[data-nh]').forEach(el=>{const f=el.dataset.nh;el.oninput=()=>{nf[f]=el.value;if(f==='cust'){const dd=document.getElementById('fd');if(dd)dd.innerHTML=destOpts(custOf(el.value),'')}};el.onchange=()=>{nf[f]=el.value;if(f==='cust'){nf.dest='';render()}}});
-document.querySelectorAll('[data-lf]').forEach(el=>el.onchange=()=>{const d=el.dataset.lw==='nf'?nf:elD,l=d.lines[+el.dataset.li],f=el.dataset.lf;let v=el.value;if(f==='qty')v=v===''?'':Math.max(0,Math.floor(+v)||0);else v=v.trim();l[f]=v;if(f==='part'){const c=prodLines.filter(x=>!x.off&&canMake(x,l.part));if(!c.some(x=>x.code===l.line))l.line=c.length===1?c[0].code:''}render()});
+document.querySelectorAll('[data-lf]').forEach(el=>el.onchange=()=>{const d=el.dataset.lw==='nf'?nf:elD,l=d.lines[+el.dataset.li],f=el.dataset.lf;let v=el.value;if(f==='qty')v=v===''?'':Math.max(0,Math.floor(+v)||0);else v=v.trim();l[f]=v;if(f==='part'){const pm=partOf(v);if(pm)l.part=pm.no;l.name=pm?pm.name:'';const c=prodLines.filter(x=>!x.off&&canMake(x,l.part));if(!c.some(x=>x.code===l.line))l.line=c.length===1?c[0].code:''}render()});
 document.querySelectorAll('[data-ladd]').forEach(b=>b.onclick=()=>{(b.dataset.lw==='nf'?nf:elD).lines.push({id:uid(),part:'',name:'',qty:'',line:''});render()});
 document.querySelectorAll('[data-ldel]').forEach(b=>b.onclick=()=>{const d=b.dataset.lw==='nf'?nf:elD;if(d.lines.length<=1){toast('至少要有一個料號');return}d.lines.splice(+b.dataset.li,1);render()});
 document.querySelectorAll('[data-el]').forEach(b=>b.onclick=()=>{const o=orders.find(x=>x.id===b.dataset.el);elD={oid:o.id,lines:JSON.parse(JSON.stringify(o.lines))};render()});
@@ -1859,6 +1877,7 @@ const elS=document.getElementById('elSave');if(elS)elS.onclick=()=>{const o=orde
 if(ls.some(l=>!l.part||l.qty<1)){toast('每個料號都要填寫料號與數量（至少 1）');return}
 if(!LITE&&ls.some(l=>!l.line)){toast('每個料號都要指定產線（若下拉選單沒有產線，請先到「產線維護」為該料號新增）');return}
 if(new Set(ls.map(l=>l.part.toLowerCase())).size!==ls.length){toast('同一張發貨單的料號不可重複');return}
+{const er=partErr(ls,o.lines);if(er){toast(er);return}}
 if(!LITE)for(const l of ls){const pr=prodOf(o.id,l.part);if(l.qty<pr){toast(l.part+' 已產出 '+pr+' '+qU(o)+'，數量不可低於此數');return}}
 if(!LITE)for(const old of o.lines){if(!ls.some(x=>sameP(x.part,old.part))&&prodOf(o.id,old.part)>0){toast(old.part+' 已有產出，不可刪除或更改料號');return}}
 o.lines=ls;syncOrder(o);lg(o,'料號明細修改：'+ls.map(l=>l.part+' '+l.qty+' '+qU(o)).join('、'));elD=null;render()};
@@ -1877,6 +1896,14 @@ if(n<used){toast('此產出已使用 '+used+' '+qUid(e.ord)+'（'+prWhere(e.id)+
 if(o){const l=o.lines.find(x=>sameP(x.part,peD.part));if(!l){toast('此發貨單沒有這個料號');return}const tot=prodLog.filter(x=>x.id!==e.id&&x.ord===o.id&&sameP(x.part,l.part)).reduce((s,x)=>s+(+x.qty||0),0)+n;if(tot>l.qty&&!await cf(l.part+' 累計產出將達 '+tot+' '+qU(o)+'，超過明細數量 '+l.qty+' '+qU(o)+'，仍要儲存？','仍要記錄'))return;peD.part=l.part}
 e.ord=peD.ord;e.part=peD.part;e.line=peD.line;e.date=peD.date;e.qty=n;if(o)e.cust=o.cust;peD=null;render()};
 const vqI=document.getElementById('vq');if(vqI)vqI.onchange=()=>{vq=vqI.value;setTimeout(render,0)};
+const ptqI=document.getElementById('ptq');if(ptqI)ptqI.onchange=()=>{ptq=ptqI.value;setTimeout(render,0)};
+const ptN=document.getElementById('ptNew');if(ptN)ptN.onclick=()=>{ptD={isNew:true,id:uid(),no:'',name:'',off:false};render()};
+document.querySelectorAll('[data-ptedit]').forEach(b=>b.onclick=()=>{ptD={...partList.find(x=>x.id===b.dataset.ptedit),isNew:false};render()});
+const pto=document.querySelector('[data-pto]');if(pto)pto.onclick=e=>{if(e.target===pto){ptD=null;render()}};
+document.querySelectorAll('[data-ptc]').forEach(b=>b.onclick=()=>{ptD=null;render()});
+document.querySelectorAll('[data-ptf]').forEach(el=>el.onchange=()=>{const f=el.dataset.ptf;ptD[f]=f==='off'?el.value==='1':el.value.trim()});
+const ptS=document.getElementById('ptSave');if(ptS)ptS.onclick=()=>{const no=ptD.no.trim();if(!no){toast('請填寫料號');return}if(partList.some(x=>x.id!==ptD.id&&sameP(x.no,no))){toast('料號已存在');return}const p={id:ptD.id,no,name:ptD.name,off:ptD.off},i=partList.findIndex(x=>x.id===p.id);if(i<0)partList.push(p);else partList[i]=p;partSync();ptD=null;render()};
+const ptX=document.getElementById('ptDel');if(ptX)ptX.onclick=async()=>{if(await cf('刪除此料號？','刪除',1)){partList=partList.filter(x=>x.id!==ptD.id);ptD=null;render()}};
 const carN=document.getElementById('carNew');if(carN)carN.onclick=()=>{cvD={isNew:true,id:uid(),name:'',kind:'承攬',contact:'',tel:'',off:false};render()};
 document.querySelectorAll('[data-caredit]').forEach(b=>b.onclick=()=>{cvD=Object.assign(JSON.parse(JSON.stringify(carriers.find(x=>x.id===b.dataset.caredit))),{isNew:false});render()});
 const caro=document.querySelector('[data-caro]');if(caro)caro.onclick=e=>{if(e.target===caro){cvD=null;render()}};
@@ -2034,6 +2061,7 @@ const ls=nf.lines.map(l=>({id:l.id||uid(),part:String(l.part||'').trim(),name:St
 if(ls.some(l=>!l.part||l.qty<1)){toast('每個料號都要填寫料號與數量（至少 1）');return}
 if(!LITE&&ls.some(l=>!l.line)){toast('每個料號都要指定產線（若下拉選單沒有產線，請先到「產線維護」為該料號新增）');return}
 if(new Set(ls.map(l=>l.part.toLowerCase())).size!==ls.length){toast('同一張發貨單的料號不可重複');return}
+{const er=partErr(ls);if(er){toast(er);return}}
 const o={id,cust:(nf.cust||'').trim()||'—',item:'',qty:0,ship:nf.ship,rdy:nf.rdy||'',line:'',part:'',mode:nf.mode,pack:PACKS[nf.mode][0],carrier:'',bookNo:'',cfsNo:'',flight:'',flightAt:'',mawb:'',hawb:'',awb:'',dnNo:'',boxes:'',gw:'',cbm:'',note:(nf.note||'').trim(),dest:nf.dest||'',lines:ls,so:'',ctrs:[],log:[],vid:'',inv:'',cutoff:'',files:[],vessel:'',voyage:'',invNo:'',invDate:'',invCur:'',invAmt:'',invTerm:'',invNote:'',nct:1};syncOrder(o);orders.push(o);if(P.autoProd)autoProd(o);nf=null;if(fnew){fnew=false;flSel=o.id;flNode=null}render()}}
 /* ===== 後台（展示用）：帳號、裝置為範例資料，權限只展示不能勾選；另存 shipdash_adm，不影響發貨單資料與備份 ===== */
 const ADM=(()=>{
@@ -2043,7 +2071,7 @@ const PM=[
 ['關務與運輸',[['關務資料、Packing List',1,1,'查看發票金額'],['貨櫃與派車',1,1,'取消完成'],['附件與照片',1,1]]],
 ['主檔',[['客戶、物流業者',1,1],['產線、料號',1,1],['儲區',1,1]]],
 ['報表與工具',[['統計報表',1,0],['查詢匯出',0,0,'可匯出'],['Excel 匯入',0,0,'可匯入'],['小倉助理',0,0,'可使用'],['系統設定',1,1]]]];
-if(LITE)PM.forEach(g=>{g[1]=g[1].filter(x=>!['產線產出','OQC 檢驗','儲區庫存','產線、料號','儲區'].includes(x[0]))});
+if(LITE)PM.forEach(g=>{g[1]=g[1].filter(x=>!['產線產出','OQC 檢驗','儲區庫存','產線、料號','儲區'].includes(x[0]));if(g[0]==='主檔')g[1].push(['料號',1,1])});
 const ROLES=[[1,'系統管理員'],[2,'倉管'],[3,'關務'],[4,'主管']],rn=id=>(ROLES.find(r=>r[0]===id)||['','—'])[1];
 const sample=()=>{const ago=h=>Date.now()-h*HR;return{seq:100,
 users:[{id:1,u:'admin',n:'系統管理員',r:1,on:true,last:ago(.1)},{id:2,u:'user01',n:'範例使用者一',r:1,on:true,last:ago(3)},{id:3,u:'user02',n:'範例使用者二',r:1,on:true,last:ago(26),lock:true},{id:4,u:'user03',n:'範例使用者三',r:1,on:true,last:0,must:true},{id:5,u:'user04',n:'範例使用者四',r:1,on:false,last:ago(900)}],
@@ -2131,7 +2159,7 @@ if(f==='first'){scr='';toast('密碼已更新（展示用，未儲存）');rende
 const er=q('#adLe'),u=q('#adU').value.trim(),w=q('#adW').value;if(fails>=5){er.textContent=LOCKED;return}if(!u||!w){er.textContent='請輸入帳號和密碼';return}
 if(u==='admin'&&w==='admin'){scr='first';render();return}fails++;q('#adW').value='';er.textContent=fails>=5?LOCKED:'帳號或密碼錯誤'});
 return{view}})();
-try{const s=JSON.parse(localStorage.getItem('shipdash_v1')||'null');if(s){if(s.orders)orders=s.orders;if(s.prodLog)prodLog=s.prodLog;if(s.cap)cap=s.cap;if(s.voided)voided=s.voided;if(s.oqcLog)oqcLog=s.oqcLog;if(s.zones)zones=s.zones;zones.forEach(z=>{if(z&&z.name)z.name=z.name.replace('捆線','包裝')});if(s.P)P=s.P;if(s.shipped)shipped=s.shipped;if(s.customers)customers=s.customers;if(s.vessels)vessels=s.vessels;if(s.invoices)invoices=s.invoices;prodLines=s.prodLines||[];if(s.lcap)lcap=s.lcap;if(s.carriers)carriers=s.carriers;if(s.impLog)impLog=s.impLog}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('shipdash_v1')||'null');if(s){if(s.orders)orders=s.orders;if(s.prodLog)prodLog=s.prodLog;if(s.cap)cap=s.cap;if(s.voided)voided=s.voided;if(s.oqcLog)oqcLog=s.oqcLog;if(s.zones)zones=s.zones;zones.forEach(z=>{if(z&&z.name)z.name=z.name.replace('捆線','包裝')});if(s.P)P=s.P;if(s.shipped)shipped=s.shipped;if(s.customers)customers=s.customers;if(s.vessels)vessels=s.vessels;if(s.invoices)invoices=s.invoices;prodLines=s.prodLines||[];if(s.lcap)lcap=s.lcap;if(s.carriers)carriers=s.carriers;if(s.impLog)impLog=s.impLog;if(Array.isArray(s.partList))partList=s.partList}}catch(e){}
 orders.forEach(o=>{o.so=o.so||'';o.ctrs=o.ctrs||[];o.log=o.log||[];o.vid=o.vid||'';o.inv=o.inv||'';o.cutoff=o.cutoff||'';o.files=o.files||[]});
 orders.forEach(o=>{if(o.vessel===undefined){const v=vessels.find(x=>x.id===o.vid);o.vessel=v?v.vessel:'';o.voyage=v?v.voyage:''}if(o.invNo===undefined){const i=invoices.find(x=>x.id===o.inv);o.invNo=i?i.no:'';o.invDate=i?(i.date||''):'';o.invCur=i?(i.cur||''):'';o.invAmt=i?(i.amt||''):'';o.invTerm=i?(i.term||''):'';o.invNote=i?(i.note||''):''}});
 orders.forEach(o=>{o.nct=Math.max(1,Math.floor(+o.nct)||1);o.ctrs.forEach(c=>{c.done=!!c.done;c.doneAt=c.doneAt||'';c.n=c.n||0;c.dnote=c.dnote||'';if(c.pick==null)c.pick=c.call||'';if(c.gin==null)c.gin=c.done?c.doneAt:'';if(c.load==null)c.load='';c.lock=!!c.lock;if(c.so==null)c.so=tpOf(o)==='fcl'?(o.so||''):''})});
@@ -2150,6 +2178,7 @@ if(!Array.isArray(oqcLog))oqcLog=[];oqcLog.forEach(r=>{r.id=r.id||uid();r.pass=+
 if(P.oqcD==null){P.oqcD=(+P.proc||0)>0?1:0;P.proc=Math.max(0,(+P.proc||0)-P.oqcD)}if(P.oqcGate!=='warn')P.oqcGate='block';customers.forEach(c=>c.dests=c.dests||[]);prodLog.forEach((e,i)=>e.id=e.id||('P'+Date.now().toString(36)+i));
 prodLines.forEach(l=>{l.id=l.id||uid();l.code=String(l.code||'');l.cap=+l.cap||0;if(l.capB===undefined)l.capB=l.cap;if(l.capJ===undefined)l.capJ=l.cap;l.capB=+l.capB||0;l.capJ=+l.capJ||0;l.parts=l.parts||[];l.off=!!l.off});
 orders.forEach(o=>{if(!Array.isArray(o.lines)||!o.lines.length)o.lines=[{part:o.part||'',name:(o.item&&o.item!=='—')?o.item:'',qty:+o.qty||0,line:o.line||''}];o.lines.forEach(l=>{l.id=l.id||uid();l.qty=+l.qty||0;l.part=l.part||'';l.name=l.name||'';l.line=l.line||''});syncOrder(o)});
+partInit();
 orders.forEach(o=>{o.mode=MODES.includes(o.mode)?o.mode:'海運';if(!PACKS[o.mode].includes(o.pack))o.pack=PACKS[o.mode][0];['carrier','bookNo','flightAt','cfsNo','flight','mawb','hawb','awb','dnNo','boxes','gw','cbm'].forEach(k=>{if(o[k]==null)o[k]=''});if(T(o).bkf==='flight'&&o.so&&!o.bookNo){o.bookNo=o.so;o.so='';o.soAt=''}});
 prodLog.forEach(e=>{if(e.ord===undefined){const c=orders.filter(o=>o.cust===e.cust&&hasPart(o,e.part));e.ord=c.length===1?c[0].id:''}});
 aiInit();refreshToday();{const td=new Date(TODAY*864e5);view={y:td.getUTCFullYear(),m:td.getUTCMonth()+1};sel=TODAY}
