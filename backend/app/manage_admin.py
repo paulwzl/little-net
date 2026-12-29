@@ -1,12 +1,13 @@
 import argparse
 import sys
 from collections.abc import Sequence
+from getpass import getpass
 
 from sqlalchemy.orm import Session
 
 from app.db import get_engine
 from app.services.admin_accounts import create_first_admin, reset_admin_password
-from app.services.errors import ServiceError
+from app.services.errors import InvalidInputError, ServiceError
 
 ACTIONS = {"create": create_first_admin, "reset": reset_admin_password}
 
@@ -19,19 +20,23 @@ def main(arguments: Sequence[str] | None = None) -> int:
     parser.add_argument("--username", default="admin", help="帳號，預設為 admin")
     options = parser.parse_args(arguments)
 
-    with Session(get_engine()) as db:
-        try:
-            one_time_password = ACTIONS[options.action](db, options.username)
-        except ServiceError as error:
-            sys.stderr.write(f"{error.message}\n")
-            return 1
+    try:
+        password = _read_new_password()
+        with Session(get_engine()) as db:
+            ACTIONS[options.action](db, options.username, password)
+    except ServiceError as error:
+        sys.stderr.write(f"{error.message}\n")
+        return 1
 
-    sys.stdout.write(
-        f"帳號：{options.username.strip()}\n"
-        f"一次性密碼：{one_time_password}\n"
-        "密碼只顯示這一次，首次登入須修改。\n"
-    )
+    sys.stdout.write("完成，請使用新密碼登入。\n")
     return 0
+
+
+def _read_new_password() -> str:
+    password = getpass("新密碼（輸入時不顯示）：")
+    if getpass("再輸入一次：") != password:
+        raise InvalidInputError("password_mismatch", "兩次輸入的密碼不同，請重新執行")
+    return password
 
 
 if __name__ == "__main__":

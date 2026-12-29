@@ -16,6 +16,8 @@ from app.services.auth import MAX_FAILED_LOGINS
 LOGIN = "/api/v1/auth/login"
 ME = "/api/v1/auth/me"
 PLACEHOLDER_HASH = "placeholder"
+CHOSEN = "出貨主機-first-phrase"
+REPLACEMENT = "出貨主機-second-phrase"
 
 
 @pytest.fixture(autouse=True)
@@ -31,9 +33,14 @@ def browser(db: Session) -> Iterator[TestClient]:
     app.dependency_overrides.clear()
 
 
-def run(capsys: pytest.CaptureFixture[str], *arguments: str) -> str:
-    assert main(arguments) == 0
-    return capsys.readouterr().out.split("一次性密碼：")[1].splitlines()[0]
+@pytest.fixture(autouse=True)
+def typed(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """使用者依序輸入的內容；用完後重複輸入同一個密碼。"""
+    entries: list[str] = []
+    monkeypatch.setattr(
+        "app.manage_admin.getpass", lambda prompt: entries.pop(0) if entries else CHOSEN
+    )
+    return entries
 
 
 def failure_message(capsys: pytest.CaptureFixture[str], *arguments: str) -> str:
@@ -43,7 +50,7 @@ def failure_message(capsys: pytest.CaptureFixture[str], *arguments: str) -> str:
     return output.err.strip()
 
 
-def log_in(browser: TestClient, password: str, username: str = "admin") -> int:
+def log_in(browser: TestClient, password: str = CHOSEN, username: str = "admin") -> int:
     return browser.post(LOGIN, json={"username": username, "password": password}).status_code
 
 
@@ -57,41 +64,71 @@ def add_warehouse_user(db: Session, username: str) -> None:
     db.commit()
 
 
-def test_created_admin_can_log_in_and_must_change_password(
-    browser: TestClient, capsys: pytest.CaptureFixture[str]
-) -> None:
-    one_time_password = run(capsys, "create")
+def test_created_admin_can_log_in(browser: TestClient) -> None:
+    assert main(["create"]) == 0
 
-    assert log_in(browser, one_time_password) == 200
+    assert log_in(browser) == 200
     current_user = browser.get(ME).json()
     assert current_user["role_code"] == "admin"
-    assert current_user["must_change_password"] is True
+    assert current_user["must_change_password"] is False
 
 
-def test_admin_name_can_be_chosen(browser: TestClient, capsys: pytest.CaptureFixture[str]) -> None:
-    one_time_password = run(capsys, "create", "--username", " Chief ")
+def test_admin_name_can_be_chosen(browser: TestClient) -> None:
+    assert main(["create", "--username", " Chief "]) == 0
 
-    assert log_in(browser, one_time_password, "chief") == 200
+    assert log_in(browser, username="chief") == 200
+
+
+def test_different_entries_are_rejected(
+    db: Session, capsys: pytest.CaptureFixture[str], typed: list[str]
+) -> None:
+    typed += [CHOSEN, REPLACEMENT]
+
+    assert failure_message(capsys, "create") == "兩次輸入的密碼不同，請重新執行"
+    assert db.scalars(select(User)).all() == []
+
+
+@pytest.mark.parametrize(
+    ("password", "message"),
+    [
+        ("出貨主機-short", "密碼長度須為 15 到 128 個字"),
+        ("qwertyuiopasdfg", "這個密碼太容易被猜到，請改用其他密碼"),
+    ],
+)
+def test_unsuitable_password_is_rejected(
+    browser: TestClient,
+    capsys: pytest.CaptureFixture[str],
+    typed: list[str],
+    password: str,
+    message: str,
+) -> None:
+    typed += [password, password]
+    assert failure_message(capsys, "create") == message
+
+    assert main(["create"]) == 0
+    capsys.readouterr()
+    typed += [password, password]
+    assert failure_message(capsys, "reset") == message
+    assert log_in(browser) == 200
 
 
 def test_second_admin_is_not_created(capsys: pytest.CaptureFixture[str]) -> None:
-    run(capsys, "create")
+    main(["create"])
+    capsys.readouterr()
 
     message = failure_message(capsys, "create", "--username", "another")
 
     assert message == "已有系統管理員 admin，忘記密碼時請改用 reset"
 
 
-def test_admin_can_be_created_when_others_are_disabled(
-    db: Session, browser: TestClient, capsys: pytest.CaptureFixture[str]
-) -> None:
-    run(capsys, "create")
+def test_admin_can_be_created_when_others_are_disabled(db: Session, browser: TestClient) -> None:
+    main(["create"])
     db.scalars(select(User)).one().is_active = False
     db.commit()
 
-    one_time_password = run(capsys, "create", "--username", "successor")
+    assert main(["create", "--username", "successor"]) == 0
 
-    assert log_in(browser, one_time_password, "successor") == 200
+    assert log_in(browser, username="successor") == 200
 
 
 def test_name_of_another_user_is_rejected(db: Session, capsys: pytest.CaptureFixture[str]) -> None:
@@ -108,30 +145,32 @@ def test_invalid_name_is_rejected(capsys: pytest.CaptureFixture[str], username: 
 
 
 def test_reset_replaces_password_unlocks_and_logs_out(
-    db: Session, browser: TestClient, capsys: pytest.CaptureFixture[str]
+    db: Session, browser: TestClient, typed: list[str]
 ) -> None:
-    old_password = run(capsys, "create")
-    log_in(browser, old_password)
+    main(["create"])
+    log_in(browser)
     user = db.scalars(select(User)).one()
-    user.must_change_password = False
+    user.must_change_password = True
     user.failed_login_count = MAX_FAILED_LOGINS
     user.locked_until = datetime.now(UTC) + timedelta(minutes=15)
     db.commit()
 
-    new_password = run(capsys, "reset", "--username", "ADMIN")
+    typed += [REPLACEMENT, REPLACEMENT]
+    assert main(["reset", "--username", "ADMIN"]) == 0
     db.expire_all()
 
     assert browser.get(ME).status_code == 401
-    assert log_in(browser, old_password) == 401
-    assert log_in(browser, new_password) == 200
-    assert browser.get(ME).json()["must_change_password"] is True
+    assert log_in(browser, CHOSEN) == 401
+    assert log_in(browser, REPLACEMENT) == 200
+    assert browser.get(ME).json()["must_change_password"] is False
 
 
 def test_reset_only_applies_to_active_admins(
     db: Session, capsys: pytest.CaptureFixture[str]
 ) -> None:
     add_warehouse_user(db, "keeper")
-    run(capsys, "create")
+    main(["create"])
+    capsys.readouterr()
     db.scalars(select(User).where(User.username == "admin")).one().is_active = False
     db.commit()
 
@@ -140,16 +179,16 @@ def test_reset_only_applies_to_active_admins(
         assert message == f"找不到啟用中的系統管理員 {username}"
 
 
-def test_commands_are_audited_without_password(
+def test_commands_are_audited_and_never_show_password(
     db: Session, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    passwords = [run(capsys, "create"), run(capsys, "reset")]
-    db.expire_all()
+
+    main(["create"])
+    main(["reset"])
 
     messages = db.scalars(select(AuditLog.message).order_by(AuditLog.id)).all()
     assert messages == ["以主機指令建立系統管理員", "以主機指令重設密碼，並登出所有裝置"]
-    assert passwords[0] != passwords[1]
-    for password in passwords:
-        assert password not in caplog.text
-        assert password not in db.scalars(select(User.password_hash)).one()
+    output = capsys.readouterr()
+    for text in (output.out, output.err, caplog.text, db.scalars(select(User.password_hash)).one()):
+        assert CHOSEN not in text
