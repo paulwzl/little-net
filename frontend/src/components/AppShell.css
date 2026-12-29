@@ -1,0 +1,127 @@
+.shell-header h1 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.shell-header,
+.shell-menu {
+  background: var(--surface);
+}
+
+.shell-content {
+  padding: 12px 12px 40px;
+}
+
+.shell-menu h2 {
+  margin: 12px 0 2px;
+  padding: 0 10px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.shell-menu section:first-child h2 {
+  margin-top: 0;
+}
+
+.shell-menu a {
+  display: block;
+  padding: 7px 10px;
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.shell-menu a[aria-current='page'] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .shell-menu a:not([aria-current='page']):hover {
+    background: var(--accent-soft);
+  }
+}
+
+@media (min-width: 901px) {
+  .shell-header,
+  .shell-menu {
+    position: fixed;
+    left: 0;
+    width: 200px;
+    border-right: 1px solid var(--line);
+  }
+
+  .shell-header {
+    top: 0;
+    height: 54px;
+    padding: 14px 18px 0;
+  }
+
+  .shell-menu {
+    top: 54px;
+    bottom: 0;
+    padding: 4px 8px 16px;
+    overflow-y: auto;
+  }
+
+  .shell-content {
+    margin-left: 200px;
+  }
+
+  .shell-menu-button,
+  .shell-page-name,
+  .shell-backdrop {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .shell-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .shell-menu-button {
+    min-height: 44px;
+  }
+
+  .shell-page-name {
+    margin-left: auto;
+    font-weight: 700;
+  }
+
+  .shell-menu {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 2;
+    width: min(270px, 82vw);
+    padding: 14px 10px calc(16px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    visibility: hidden;
+    transform: translateX(-100%);
+  }
+
+  .shell-menu-open {
+    visibility: visible;
+    transform: none;
+  }
+
+  .shell-menu a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .shell-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    background: rgb(0 0 0 / 50%);
+  }
+}
