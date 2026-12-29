@@ -42,7 +42,7 @@ def _is_repeated(password: str) -> bool:
     )
 
 
-def ensure_acceptable_password(password: str, field: str) -> None:
+def ensure_acceptable_password(password: str, username: str, field: str) -> None:
     if not PASSWORD_MIN_LENGTH <= len(password) <= PASSWORD_MAX_LENGTH:
         raise InvalidInputError(
             "password_length_invalid",
@@ -50,6 +50,8 @@ def ensure_acceptable_password(password: str, field: str) -> None:
             field,
         )
     normalized = password.lower()
+    if username.lower() in normalized:
+        raise InvalidInputError("password_contains_username", "密碼不可包含帳號", field)
     if normalized in _common_passwords() or _is_repeated(normalized):
         raise InvalidInputError(
             "password_too_common", "這個密碼太容易被猜到，請改用其他密碼", field

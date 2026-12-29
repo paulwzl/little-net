@@ -1,15 +1,107 @@
+import { useEffect, useState } from 'react'
 import { Route, Routes } from 'react-router'
+import { type CurrentUser, getCurrentUser, logOut } from './api/auth'
+import { ApiError, onSessionEnded } from './api/client'
 import { AppShell } from './components/AppShell'
 import { HomePage } from './pages/HomePage'
+import { LoginPage } from './pages/LoginPage'
+import { RequiredPasswordPage } from './pages/RequiredPasswordPage'
 import { UnavailablePage } from './pages/UnavailablePage'
 import { SettingsPage } from './pages/SettingsPage'
 
+type Session =
+  | { status: 'checking' }
+  | { status: 'unavailable'; message: string }
+  | { status: 'loggedOut'; notice: string }
+  | { status: 'loggedIn'; user: CurrentUser }
+
 export function App() {
+  const [session, setSession] = useState<Session>({ status: 'checking' })
+  const [logOutError, setLogOutError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    getCurrentUser()
+      .then<Session>((user) =>
+        user ? { status: 'loggedIn', user } : { status: 'loggedOut', notice: '' },
+      )
+      .catch((error: unknown): Session => {
+        if (!(error instanceof ApiError)) throw error
+        return { status: 'unavailable', message: error.message }
+      })
+      .then((nextSession) => {
+        if (active) setSession(nextSession)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(
+    () =>
+      onSessionEnded(() =>
+        setSession((current) =>
+          current.status === 'loggedIn'
+            ? { status: 'loggedOut', notice: '登入已逾時或已被登出，請重新登入。' }
+            : current,
+        ),
+      ),
+    [],
+  )
+
+  function startSession(user: CurrentUser) {
+    setLogOutError('')
+    setSession({ status: 'loggedIn', user })
+  }
+
+  async function endSession() {
+    setLogOutError('')
+    try {
+      await logOut()
+      setSession({ status: 'loggedOut', notice: '已登出。' })
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error
+      setLogOutError(`尚未登出：${error.message}`)
+    }
+  }
+
+  if (session.status === 'checking') return <p className="entry-page">載入中…</p>
+  if (session.status === 'unavailable') {
+    return (
+      <main className="entry-page">
+        <div className="card">
+          <p role="alert">{session.message}</p>
+          <button type="button" className="button" onClick={() => window.location.reload()}>
+            重新載入
+          </button>
+        </div>
+      </main>
+    )
+  }
+  if (session.status === 'loggedOut') {
+    return <LoginPage notice={session.notice} onLoggedIn={startSession} />
+  }
+
+  const { user } = session
+  if (user.must_change_password) {
+    return (
+      <RequiredPasswordPage
+        username={user.username}
+        logOutError={logOutError}
+        onChanged={() => startSession({ ...user, must_change_password: false })}
+        onLogOut={endSession}
+      />
+    )
+  }
   return (
     <Routes>
-      <Route element={<AppShell />}>
+      <Route
+        element={
+          <AppShell userName={user.display_name} logOutError={logOutError} onLogOut={endSession} />
+        }
+      >
         <Route index element={<HomePage />} />
-        <Route path="settings" element={<SettingsPage />} />
+        <Route path="settings" element={<SettingsPage username={user.username} />} />
         <Route path="*" element={<UnavailablePage />} />
       </Route>
     </Routes>

@@ -11,20 +11,20 @@ beforeEach(() => localStorage.clear())
 afterEach(cleanup)
 
 test('選擇後立刻套用，重新開啟仍保留', () => {
-  render(<SettingsPage />)
+  render(<SettingsPage username="tester" />)
   click('淺色')
   click('蜜桃')
   expect(palette()).toBe('peach')
 
   cleanup()
-  render(<SettingsPage />)
+  render(<SettingsPage username="tester" />)
 
   expect(isPressed('淺色')).toBe(true)
   expect(isPressed('蜜桃')).toBe(true)
 })
 
 test('深色時選擇淺色配色，切回淺色才套用', () => {
-  render(<SettingsPage />)
+  render(<SettingsPage username="tester" />)
   click('深色')
   click('冷灰')
   expect(palette()).toBe('dark')

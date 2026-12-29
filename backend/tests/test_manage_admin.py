@@ -93,6 +93,7 @@ def test_different_entries_are_rejected(
     [
         ("出貨主機-short", "密碼長度須為 15 到 128 個字"),
         ("qwertyuiopasdfg", "這個密碼太容易被猜到，請改用其他密碼"),
+        ("Admin-first-phrase", "密碼不可包含帳號"),
     ],
 )
 def test_unsuitable_password_is_rejected(
