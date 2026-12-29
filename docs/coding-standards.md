@@ -59,9 +59,11 @@ API 的共用規則見 [API 設計](api/README.md)，資料表的設計原則見
 - 檔案、函式、變數使用 `snake_case`，類別使用 `PascalCase`，常數使用 `UPPER_SNAKE_CASE`。
 - 設定一律從 `app/config.py` 讀取，不在其他地方直接讀環境變數。
 - 查詢使用 SQLAlchemy 的寫法，不以字串拼接 SQL。
+- 使用資料庫的 API 一律用 `def`，不用 `async def`。資料庫連線是同步的，在 `async def` 中執行會擋住所有人的請求。
 - 日期時間使用帶有時區的 UTC 時間，例如 `datetime.now(UTC)`。
 - 紀錄使用 `logging`，不使用 `print`。
 - 資料表有修改時，同一個 PR 內要有對應的 Alembic 變更紀錄，並更新 schema 文件。已合併的變更紀錄不再修改，另外新增一個。
+- `CHECK` 限制（例如數量至少 1）不會被 Alembic 自動偵測，須手動加入變更紀錄，並附上「存入錯誤資料會被擋下」的測試。
 
 ## 前端（TypeScript、React）
 
