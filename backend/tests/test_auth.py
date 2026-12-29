@@ -1,5 +1,8 @@
+import json
 import logging
+from collections import Counter
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
@@ -7,15 +10,18 @@ import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import SESSION_COOKIE, require_permission
 from app.api.errors import register_error_handlers
-from app.db import get_db
+from app.db import get_db, get_engine
 from app.main import app
 from app.models import AuditLog, Role, RolePermission, SystemSetting, User, UserSession
+from app.services import auth
 from app.services.auth import CurrentLogin
+from app.services.errors import ServiceError
 from app.services.passwords import hash_password
 
 LOGIN = "/api/v1/auth/login"
@@ -143,6 +149,37 @@ def test_account_is_locked_on_fifth_failure(browser: TestClient, db: Session, us
     assert db.scalars(select(AuditLog.message)).all() == ["密碼連續錯誤 5 次，暫時鎖定帳號"]
 
 
+@pytest.fixture
+def committed_user(migrated_database: None) -> Iterator[User]:
+    """同時操作須使用多個資料庫連線，資料要真的寫入，結束後刪除。"""
+    with Session(get_engine(), expire_on_commit=False) as session:
+        role = session.scalars(select(Role).where(Role.code == "warehouse")).one()
+        new_user = User(
+            username="concurrent-tester",
+            display_name="測試人員",
+            password_hash=hash_password(CURRENT),
+            role_id=role.id,
+        )
+        session.add(new_user)
+        session.commit()
+        yield new_user
+        session.execute(delete(AuditLog).where(AuditLog.entity_id == new_user.id))
+        session.execute(delete(User).where(User.id == new_user.id))
+        session.commit()
+
+
+def test_simultaneous_wrong_passwords_cannot_bypass_lock(committed_user: User) -> None:
+    def failure_code(attempt: int) -> str:
+        with Session(get_engine()) as session, pytest.raises(ServiceError) as error:
+            auth.log_in(session, committed_user.username, f"{WRONG}-{attempt}", None, None)
+        return error.value.code
+
+    with ThreadPoolExecutor(max_workers=10) as executor:
+        codes = Counter(executor.map(failure_code, range(10)))
+
+    assert codes == {"login_failed": 4, "account_locked": 6}
+
+
 def test_success_resets_failure_count(browser: TestClient, user: User) -> None:
     for _ in range(2):
         for _ in range(4):
@@ -268,6 +305,7 @@ def test_change_password_logs_out_other_devices_only(
     assert other_browser.get(ME).status_code == 401
     assert log_in(other_browser).status_code == 401
     assert log_in(other_browser, REPLACEMENT).status_code == 200
+    assert db.scalars(select(AuditLog.message)).all() == ["修改自己的密碼，並登出其他裝置"]
 
 
 @pytest.mark.parametrize(
@@ -324,6 +362,63 @@ def test_invalid_input_is_not_echoed(browser: TestClient, user: User) -> None:
 
 def test_null_character_in_username_is_rejected(browser: TestClient, user: User) -> None:
     assert log_in(browser, username="a\x00b").status_code == 422
+
+
+def post_escaped_json(
+    browser: TestClient, path: str, body: dict[str, str], headers: dict[str, str]
+) -> Response:
+    return browser.post(
+        path, headers={"Content-Type": "application/json", **headers}, content=json.dumps(body)
+    )
+
+
+@pytest.mark.parametrize("field", ["current_password", "new_password"])
+def test_incomplete_character_in_changed_password_is_rejected(
+    browser: TestClient, user: User, field: str
+) -> None:
+    headers = csrf_headers(log_in(browser))
+    passwords = {"current_password": CURRENT, "new_password": REPLACEMENT, field: "\ud800" * 15}
+
+    response = post_escaped_json(browser, CHANGE, passwords, headers)
+
+    assert response.status_code == 422
+    assert response.json()["field"] == field
+
+
+def test_incomplete_character_in_login_password_is_rejected(
+    browser: TestClient, user: User
+) -> None:
+    credentials = {"username": "Tester", "password": "\ud800-phrase"}
+
+    response = post_escaped_json(browser, LOGIN, credentials, {})
+
+    assert response.status_code == 422
+    assert response.json()["field"] == "password"
+
+
+def test_long_device_name_is_shortened(browser: TestClient, db: Session, user: User) -> None:
+    browser.headers["User-Agent"] = "a" * 301
+
+    log_in(browser)
+
+    assert db.scalars(select(UserSession.device_label)).one() == "a" * 300
+
+
+def test_database_error_does_not_contain_password_hash(db: Session, user: User) -> None:
+    password_hash = user.password_hash
+    db.add(
+        User(
+            username=user.username,
+            display_name="重複帳號",
+            password_hash=password_hash,
+            role_id=user.role_id,
+        )
+    )
+
+    with pytest.raises(IntegrityError) as error:
+        db.flush()
+
+    assert password_hash not in str(error.value)
 
 
 def test_passwords_and_tokens_are_not_stored_or_logged(

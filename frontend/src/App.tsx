@@ -3,11 +3,14 @@ import { Route, Routes } from 'react-router'
 import { type CurrentUser, getCurrentUser, logOut } from './api/auth'
 import { ApiError, onSessionEnded } from './api/client'
 import { AppShell } from './components/AppShell'
+import { clearLoginRecord, hasLoginRecord, saveLoginRecord } from './loginRecord'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { RequiredPasswordPage } from './pages/RequiredPasswordPage'
 import { UnavailablePage } from './pages/UnavailablePage'
 import { SettingsPage } from './pages/SettingsPage'
+
+const SESSION_ENDED_NOTICE = '登入已逾時或已被登出，請重新登入。'
 
 type Session =
   | { status: 'checking' }
@@ -23,7 +26,9 @@ export function App() {
     let active = true
     getCurrentUser()
       .then<Session>((user) =>
-        user ? { status: 'loggedIn', user } : { status: 'loggedOut', notice: '' },
+        user
+          ? { status: 'loggedIn', user }
+          : { status: 'loggedOut', notice: hasLoginRecord() ? SESSION_ENDED_NOTICE : '' },
       )
       .catch((error: unknown): Session => {
         if (!(error instanceof ApiError)) throw error
@@ -42,12 +47,16 @@ export function App() {
       onSessionEnded(() =>
         setSession((current) =>
           current.status === 'loggedIn'
-            ? { status: 'loggedOut', notice: '登入已逾時或已被登出，請重新登入。' }
+            ? { status: 'loggedOut', notice: SESSION_ENDED_NOTICE }
             : current,
         ),
       ),
     [],
   )
+
+  useEffect(() => {
+    if (session.status === 'loggedIn') saveLoginRecord()
+  }, [session.status])
 
   function startSession(user: CurrentUser) {
     setLogOutError('')
@@ -58,6 +67,7 @@ export function App() {
     setLogOutError('')
     try {
       await logOut()
+      clearLoginRecord()
       setSession({ status: 'loggedOut', notice: '已登出。' })
     } catch (error) {
       if (!(error instanceof ApiError)) throw error
@@ -97,7 +107,12 @@ export function App() {
     <Routes>
       <Route
         element={
-          <AppShell userName={user.display_name} logOutError={logOutError} onLogOut={endSession} />
+          <AppShell
+            userName={user.display_name}
+            logOutError={logOutError}
+            onLogOut={endSession}
+            onSelectPage={() => setLogOutError('')}
+          />
         }
       >
         <Route index element={<HomePage />} />
