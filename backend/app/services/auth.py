@@ -5,7 +5,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -118,16 +118,8 @@ def change_password(
 
     user.password_hash = hash_password(new_password)
     user.must_change_password = False
-    db.execute(
-        update(UserSession)
-        .where(
-            UserSession.user_id == user.id,
-            UserSession.id != login.session.id,
-            UserSession.revoked_at.is_(None),
-        )
-        .values(revoked_at=datetime.now(UTC))
-    )
-    _add_audit_log(db, user, user.id, "修改自己的密碼，並登出其他裝置")
+    revoke_sessions(db, user, UserSession.id != login.session.id)
+    add_user_audit_log(db, user, user.id, "修改自己的密碼，並登出其他裝置")
     db.commit()
 
 
@@ -148,6 +140,18 @@ def ensure_permission(login: CurrentLogin, permission: str) -> None:
         raise PermissionDeniedError("permission_denied", "您沒有使用這項功能的權限")
 
 
+def add_user_audit_log(db: Session, user: User, actor_id: int | None, message: str) -> None:
+    db.add(AuditLog(user_id=actor_id, entity_type="users", entity_id=user.id, message=message))
+
+
+def revoke_sessions(db: Session, user: User, *conditions: ColumnElement[bool]) -> None:
+    db.execute(
+        update(UserSession)
+        .where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None), *conditions)
+        .values(revoked_at=datetime.now(UTC))
+    )
+
+
 def _verify_password(db: Session, user: User, password: str) -> bool:
     # 鎖住該筆帳號，避免同時送出大量請求來規避失敗次數限制
     db.refresh(user, with_for_update=True)
@@ -165,7 +169,7 @@ def _verify_password(db: Session, user: User, password: str) -> bool:
     user.failed_login_count += 1
     if user.failed_login_count >= MAX_FAILED_LOGINS:
         user.locked_until = now + LOCK_TIME
-        _add_audit_log(db, user, None, f"密碼連續錯誤 {MAX_FAILED_LOGINS} 次，暫時鎖定帳號")
+        add_user_audit_log(db, user, None, f"密碼連續錯誤 {MAX_FAILED_LOGINS} 次，暫時鎖定帳號")
         db.commit()
         raise _locked(LOCK_TIME)
     db.commit()
@@ -193,10 +197,6 @@ def _hash_token(token: str) -> str:
 def _csrf_token(token: str) -> str:
     key = get_settings().secret_key.get_secret_value().encode()
     return hmac.new(key, f"csrf:{token}".encode(), hashlib.sha256).hexdigest()
-
-
-def _add_audit_log(db: Session, user: User, actor_id: int | None, message: str) -> None:
-    db.add(AuditLog(user_id=actor_id, entity_type="users", entity_id=user.id, message=message))
 
 
 def _login_failed() -> NotAuthenticatedError:

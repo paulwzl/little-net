@@ -166,7 +166,7 @@ flowchart TB
 
 | 項目 | 檢查重點 |
 |---|---|
-| 登入與帳號 | 預設密碼強制修改、密碼加密儲存、登入失敗次數限制、登入逾時 |
+| 登入與帳號 | 一次性密碼強制修改、密碼加密儲存、登入失敗次數限制、登入逾時 |
 | 權限 | 直接呼叫 API 也不能越權查看或修改 |
 | 輸入與檔案 | 注入攻擊、惡意網頁語法，以及 Excel、Email、附件的上傳與預覽 |
 | 小倉助理 | 不能被誘導修改資料或回答超出權限的內容，Ollama 不對外開放 |
@@ -230,6 +230,7 @@ flowchart TB
 │   │   ├── integrations/ 串接層（預留給 MES／WMS／ERP）
 │   │   ├── ai/           AI 助理（只提供查詢工具）
 │   │   ├── scheduler.py  定時檢查（獨立執行，每天 08:00、16:00）
+│   │   ├── manage_admin.py  建立系統管理員、重設密碼的指令
 │   │   └── main.py
 │   ├── alembic/          資料庫變更紀錄
 │   ├── tests/            後端自動測試
@@ -299,6 +300,7 @@ python -m venv .venv
 # macOS／Linux：source .venv/bin/activate
 pip install -r requirements.txt
 alembic upgrade head          # 建立資料表
+python -m app.manage_admin create  # 建立第一個系統管理員，只需執行一次
 uvicorn app.main:app --reload
 ```
 
@@ -328,13 +330,18 @@ ollama pull qwen3:latest
 
 Ollama 安裝後會在 http://localhost:11434 執行。未啟動時，系統其他功能不受影響。
 
-### 預設帳號
+### 系統管理員帳號
 
-| 帳號 | 密碼 | 角色 |
-|---|---|---|
-| admin | admin | 系統管理員 |
+系統沒有預設密碼。在 `backend` 資料夾、啟用虛擬環境後執行：
 
-> ⚠️ 預設密碼僅供開發使用。正式環境首次登入須強制修改密碼。
+| 用途 | 指令 |
+|---|---|
+| 建立第一個系統管理員，已有啟用中的系統管理員時不會建立 | `python -m app.manage_admin create` |
+| 忘記密碼時重設，同時解除鎖定並登出所有裝置 | `python -m app.manage_admin reset` |
+
+帳號預設為 `admin`，使用其他名稱時加上 `--username 名稱`。
+
+> ⚠️ 一次性密碼只在畫面上顯示一次，不會寫入紀錄。首次登入須修改密碼，修改前不能使用其他功能。
 
 
 ## 開發流程
