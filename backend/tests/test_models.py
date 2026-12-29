@@ -49,6 +49,13 @@ def test_username_cannot_be_duplicated(db: Session) -> None:
         add_user(db, "same-name")
 
 
+def test_username_ignores_letter_case(db: Session) -> None:
+    add_user(db, "Same-Name")
+
+    with pytest.raises(IntegrityError, match="uq_users_username_lower"):
+        add_user(db, "same-name")
+
+
 def test_role_in_use_cannot_be_deleted(db: Session) -> None:
     user = add_user(db)
 
