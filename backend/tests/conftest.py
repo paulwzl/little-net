@@ -1,4 +1,5 @@
 import os
+import secrets
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -15,6 +16,7 @@ if not (make_url(TEST_DATABASE_URL).database or "").endswith("_test"):
 
 # 必須在匯入 app 之前設定，環境變數優先於 .env
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+os.environ["SECRET_KEY"] = secrets.token_urlsafe(32)
 
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402

@@ -150,7 +150,7 @@ erDiagram
 
 | 欄位 | 型別 | 必填 | 說明 |
 |---|---|---|---|
-| `username` | text | 是 | 帳號，不可重複 |
+| `username` | text | 是 | 帳號，不可重複（不分大小寫） |
 | `display_name` | text | 是 | 姓名 |
 | `password_hash` | text | 是 | 加密後的密碼，不存原始密碼 |
 | `role_id` | bigint | 是 | 角色（連結 `roles`） |

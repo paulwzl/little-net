@@ -25,6 +25,8 @@ def get_engine() -> Engine:
     return create_engine(
         get_settings().database_url,
         pool_pre_ping=True,
+        # 資料庫錯誤寫入紀錄時，不包含密碼和登入憑證的雜湊值
+        hide_parameters=True,
         connect_args={"connect_timeout": 5},
     )
 
