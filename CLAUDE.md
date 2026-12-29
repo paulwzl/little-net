@@ -23,3 +23,4 @@
 5. 不推送到 `main` 或別人的分支，不更改 GitHub 設定。
 6. 不接觸資安資料：密碼、金鑰、`.env`、真實客戶資料。
 7. 資安相關程式（登入、密碼、登入憑證、權限檢查、部署與 GitHub Actions）由 Claude 撰寫並提供檔案，由開發人員覆蓋、Commit、送 PR。Claude 不自行上傳到 GitHub。
+8. 提供檔案或送 PR 前，由沒有參與撰寫的審查代理（`.claude/agents/pr-reviewer.md`）審查並實際測試，修正後附上審查結果。只改文件時不需要。
