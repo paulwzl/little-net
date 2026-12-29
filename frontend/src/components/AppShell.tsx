@@ -7,9 +7,10 @@ interface AppShellProps {
   userName: string
   logOutError: string
   onLogOut: () => void
+  onSelectPage: () => void
 }
 
-export function AppShell({ userName, logOutError, onLogOut }: AppShellProps) {
+export function AppShell({ userName, logOutError, onLogOut, onSelectPage }: AppShellProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLElement>(null)
@@ -30,6 +31,16 @@ export function AppShell({ userName, logOutError, onLogOut }: AppShellProps) {
     document.addEventListener('keydown', closeOnEscape)
     return () => document.removeEventListener('keydown', closeOnEscape)
   }, [menuOpen])
+
+  function selectPage() {
+    setMenuOpen(false)
+    onSelectPage()
+  }
+
+  function closeMenuAndLogOut() {
+    setMenuOpen(false)
+    onLogOut()
+  }
 
   return (
     <>
@@ -58,7 +69,7 @@ export function AppShell({ userName, logOutError, onLogOut }: AppShellProps) {
           <section key={group.label}>
             <h2>{group.label}</h2>
             {group.items.map((item) => (
-              <NavLink key={item.path} to={item.path} onClick={() => setMenuOpen(false)}>
+              <NavLink key={item.path} to={item.path} onClick={selectPage}>
                 {item.label}
               </NavLink>
             ))}
@@ -66,14 +77,14 @@ export function AppShell({ userName, logOutError, onLogOut }: AppShellProps) {
         ))}
         <div className="shell-account">
           <span className="shell-user-name">{userName}</span>
-          <button type="button" className="button" onClick={onLogOut}>
+          <button type="button" className="button" onClick={closeMenuAndLogOut}>
             登出
           </button>
         </div>
       </nav>
       <main className="shell-content">
         {logOutError && (
-          <p className="form-error" role="alert">
+          <p className="form-error shell-alert" role="alert">
             {logOutError}
           </p>
         )}

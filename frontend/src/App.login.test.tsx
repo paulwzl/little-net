@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 import { NOT_LOGGED_IN, respondWith, TEST_USER } from './testing/fakeBackend'
 
@@ -32,6 +32,8 @@ function fillPasswordForm(currentLabel: string, newPassword = NEW_PHRASE) {
   type('新密碼', newPassword)
   type('再輸入一次新密碼', newPassword)
 }
+
+beforeEach(() => localStorage.clear())
 
 afterEach(() => {
   cleanup()
@@ -98,6 +100,56 @@ test('密碼預設隱藏，可以切換顯示', async () => {
   expect(input.type).toBe('text')
 })
 
+test('逾時後重新開啟網頁，說明需要重新登入的原因', async () => {
+  respondWith({ 'GET /auth/me': [200, TEST_USER] })
+  renderAt('/parts')
+  await screen.findByText('測試人員')
+  cleanup()
+
+  respondWith({ 'GET /auth/me': NOT_LOGGED_IN })
+  renderAt('/parts')
+
+  expect(await screen.findByText('登入已逾時或已被登出，請重新登入。')).toBeTruthy()
+})
+
+test('沒有登入過，或自行登出後重新開啟網頁，不顯示逾時', async () => {
+  respondWith({ 'GET /auth/me': NOT_LOGGED_IN })
+  renderAt('/')
+  await screen.findByLabelText('帳號')
+  expect(screen.queryByText(/登入已逾時/)).toBeNull()
+  cleanup()
+
+  respondWith({ 'GET /auth/me': [200, TEST_USER], 'POST /auth/logout': [204] })
+  renderAt('/')
+  await screen.findByText('測試人員')
+  click('登出')
+  await screen.findByText('已登出。')
+  cleanup()
+
+  respondWith({ 'GET /auth/me': NOT_LOGGED_IN })
+  renderAt('/')
+  await screen.findByLabelText('帳號')
+  expect(screen.queryByText(/登入已逾時/)).toBeNull()
+})
+
+test('等待後端回應時，不能重複送出', async () => {
+  const fetchMock = respondWith({ 'GET /auth/me': NOT_LOGGED_IN })
+  renderAt('/')
+  await screen.findByLabelText('帳號')
+  fetchMock.mockReturnValue(new Promise(() => {}))
+  await submitLogin()
+  expect(isDisabled('登入')).toBe(true)
+  cleanup()
+
+  const settingsFetchMock = respondWith({ 'GET /auth/me': [200, TEST_USER] })
+  renderAt('/settings')
+  await screen.findByText('測試人員')
+  settingsFetchMock.mockReturnValue(new Promise(() => {}))
+  fillPasswordForm('目前的密碼')
+  click('儲存新密碼')
+  expect(isDisabled('儲存新密碼')).toBe(true)
+})
+
 test('登出時帶上 CSRF 權杖，並回到登入頁', async () => {
   const fetchMock = respondWith({ 'GET /auth/me': [200, TEST_USER], 'POST /auth/logout': [204] })
   renderAt('/parts')
@@ -113,11 +165,16 @@ test('登出失敗時說明尚未登出，不離開頁面', async () => {
   respondWith({ 'GET /auth/me': [200, TEST_USER] })
   renderAt('/parts')
   await screen.findByText('測試人員')
+  click('選單')
 
   click('登出')
 
+  expect(screen.getByRole('button', { name: '選單' }).getAttribute('aria-expanded')).toBe('false')
   expect(await screen.findByText('尚未登出：無法連線，請確認網路後再試')).toBeTruthy()
   expect(screen.getByText('「料號維護」尚未完成')).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('link', { name: '客戶維護' }))
+  expect(screen.queryByText(/尚未登出/)).toBeNull()
 })
 
 test('登入逾時後操作，回到登入頁並說明原因', async () => {

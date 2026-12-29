@@ -12,6 +12,16 @@
   padding: 12px 12px 40px;
 }
 
+.shell-alert {
+  position: sticky;
+  top: 0;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
 .shell-menu h2 {
   margin: 12px 0 2px;
   padding: 0 10px;
@@ -82,6 +92,10 @@
   .shell-content {
     margin-left: 200px;
     padding-top: 54px;
+  }
+
+  .shell-alert {
+    top: 54px;
   }
 
   .shell-account {
