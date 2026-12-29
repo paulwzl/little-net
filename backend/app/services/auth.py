@@ -112,7 +112,7 @@ def change_password(
         raise InvalidInputError(
             "current_password_incorrect", "目前的密碼不正確", "current_password"
         )
-    ensure_acceptable_password(new_password, "new_password")
+    ensure_acceptable_password(new_password, user.username, "new_password")
     if new_password == current_password:
         raise InvalidInputError("password_unchanged", "新密碼不可與目前的密碼相同", "new_password")
 

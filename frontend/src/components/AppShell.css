@@ -32,6 +32,19 @@
   text-decoration: none;
 }
 
+.shell-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.shell-user-name {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .shell-menu a[aria-current='page'] {
   background: var(--accent);
   color: var(--on-accent);
@@ -68,6 +81,16 @@
 
   .shell-content {
     margin-left: 200px;
+    padding-top: 54px;
+  }
+
+  .shell-account {
+    position: fixed;
+    inset: 0 0 auto 200px;
+    justify-content: flex-end;
+    height: 54px;
+    padding: 0 12px;
+    background: var(--background);
   }
 
   .shell-menu-button,
@@ -115,6 +138,17 @@
   .shell-menu a {
     display: flex;
     align-items: center;
+    min-height: 44px;
+  }
+
+  .shell-account {
+    justify-content: space-between;
+    margin-top: 12px;
+    padding: 12px 10px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .shell-account .button {
     min-height: 44px;
   }
 

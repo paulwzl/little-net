@@ -58,3 +58,78 @@ body {
   color: var(--text-muted);
   font-size: 13px;
 }
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.field {
+  margin-top: 12px;
+}
+
+.field label {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--text);
+  /* 小於 16px 時，iPhone 點選輸入欄位會自動放大整個畫面 */
+  font: inherit;
+  font-size: 16px;
+}
+
+.field-row {
+  display: flex;
+  gap: 6px;
+}
+
+.field-row .button {
+  flex: none;
+  margin-top: 4px;
+}
+
+.form-error {
+  margin: 10px 0 0;
+  color: var(--danger);
+}
+
+.form-error:empty {
+  display: none;
+}
+
+.form-submit {
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 14px;
+}
+
+.entry-page {
+  max-width: 400px;
+  margin: 24px auto;
+  padding: 0 12px;
+}
+
+.entry-page h1 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

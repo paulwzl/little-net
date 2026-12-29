@@ -11,6 +11,7 @@
   --button-line: #dcdad4;
   --selected: #1565c0;
   --focus: #1565c0;
+  --danger: #b3261e;
   --card-line: #dcdad4;
   --card-radius: 10px;
   color-scheme: light;
@@ -29,6 +30,7 @@
   --button-line: #90caf9;
   --selected: #1565c0;
   --focus: #42a5f5;
+  --danger: #b3261e;
   --card-line: transparent;
   --card-radius: 14px;
   color-scheme: light;
@@ -47,6 +49,7 @@
   --button-line: #f3c3b6;
   --selected: #b5452f;
   --focus: #b5452f;
+  --danger: #a8321f;
   --card-line: transparent;
   --card-radius: 14px;
   color-scheme: light;
@@ -65,6 +68,7 @@
   --button-line: #33393d;
   --selected: #1565c0;
   --focus: #6c9ae6;
+  --danger: #ff9a8f;
   --card-line: #33393d;
   --card-radius: 10px;
   color-scheme: dark;

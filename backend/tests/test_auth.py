@@ -276,7 +276,8 @@ def test_change_password_logs_out_other_devices_only(
         ("x7-short-phras", "password_length_invalid"),
         ("出貨" + "a1b2c3" * 22, "password_length_invalid"),
         ("QwertyuiopAsdfgh", "password_too_common"),
-        ("testertestertester", "password_too_common"),
+        ("abcdeabcdeabcde", "password_too_common"),
+        ("my-TESTER-phrase-2026", "password_contains_username"),
         (CURRENT, "password_unchanged"),
     ],
 )

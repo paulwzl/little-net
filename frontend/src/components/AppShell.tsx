@@ -3,7 +3,13 @@ import { NavLink, Outlet, useLocation } from 'react-router'
 import { findPageName, MENU } from '../menu'
 import './AppShell.css'
 
-export function AppShell() {
+interface AppShellProps {
+  userName: string
+  logOutError: string
+  onLogOut: () => void
+}
+
+export function AppShell({ userName, logOutError, onLogOut }: AppShellProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLElement>(null)
@@ -58,8 +64,19 @@ export function AppShell() {
             ))}
           </section>
         ))}
+        <div className="shell-account">
+          <span className="shell-user-name">{userName}</span>
+          <button type="button" className="button" onClick={onLogOut}>
+            登出
+          </button>
+        </div>
       </nav>
       <main className="shell-content">
+        {logOutError && (
+          <p className="form-error" role="alert">
+            {logOutError}
+          </p>
+        )}
         <Outlet />
       </main>
     </>

@@ -30,3 +30,11 @@
   color: var(--selected);
   font-weight: 700;
 }
+
+.settings-password {
+  margin-top: 12px;
+}
+
+.settings-password form {
+  max-width: 400px;
+}

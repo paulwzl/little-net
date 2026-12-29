@@ -28,7 +28,7 @@ def create_first_admin(db: Session, username: str, password: str) -> None:
             "username_duplicated", f"帳號 {username} 已被使用，請改用其他名稱", "username"
         )
 
-    ensure_acceptable_password(password, "password")
+    ensure_acceptable_password(password, username, "password")
     user = User(
         username=username,
         display_name=role.name,
@@ -48,7 +48,7 @@ def reset_admin_password(db: Session, username: str, password: str) -> None:
             "admin_not_found", f"找不到啟用中的系統管理員 {username}", "username"
         )
 
-    ensure_acceptable_password(password, "password")
+    ensure_acceptable_password(password, user.username, "password")
     user.password_hash = hash_password(password)
     user.must_change_password = False
     user.failed_login_count = 0
