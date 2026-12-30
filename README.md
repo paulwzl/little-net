@@ -234,8 +234,10 @@ flowchart TB
 │   │   └── main.py
 │   ├── alembic/          資料庫變更紀錄
 │   ├── tests/            後端自動測試
-│   ├── requirements.txt  執行用套件
-│   └── requirements-dev.txt  測試與格式檢查用套件
+│   ├── requirements.in   直接使用的執行用套件
+│   ├── requirements.txt  由 requirements.in 產生，包含間接套件
+│   ├── requirements-dev.in  直接使用的測試與格式檢查用套件
+│   └── requirements-dev.txt  由 requirements-dev.in 產生，包含間接套件
 ├── frontend/             前端（React + Vite），網頁版與手機版（PWA）共用
 │   ├── public/
 │   │   ├── manifest.webmanifest  手機安裝設定（名稱、圖示、主題色）
@@ -306,6 +308,14 @@ uvicorn app.main:app --reload
 ```
 
 啟動後 API 文件位於 http://localhost:8000/docs
+
+新增或更新後端套件時，只修改 `requirements.in` 或 `requirements-dev.in`，再重新產生 `.txt`，不直接修改 `.txt`。`psycopg` 與 `psycopg-binary` 必須是相同版本：
+
+```bash
+pip install uv
+uv pip compile --universal --python-version 3.12 --output-file requirements.txt requirements.in
+uv pip compile --universal --python-version 3.12 --output-file requirements-dev.txt requirements-dev.in
+```
 
 定時檢查另開一個終端機執行（同樣在 `backend` 資料夾、啟用虛擬環境後）：
 
