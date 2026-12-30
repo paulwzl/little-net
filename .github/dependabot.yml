@@ -7,7 +7,7 @@ updates:
       interval: weekly
 
   # 小版本更新合併成一個 PR，大版本更新各自建立 PR
-  - package-ecosystem: pip
+  - package-ecosystem: uv
     directory: /backend
     schedule:
       interval: weekly
