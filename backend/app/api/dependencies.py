@@ -40,6 +40,14 @@ def get_login(login: LoggedInBeforePasswordChange) -> CurrentLogin:
 LoggedIn = Annotated[CurrentLogin, Depends(get_login)]
 
 
+def get_admin_login(login: LoggedIn) -> CurrentLogin:
+    auth.ensure_admin(login)
+    return login
+
+
+AdminLogin = Annotated[CurrentLogin, Depends(get_admin_login)]
+
+
 def require_permission(permission: str) -> Callable[[CurrentLogin], CurrentLogin]:
     def check_permission(login: LoggedIn) -> CurrentLogin:
         auth.ensure_permission(login, permission)

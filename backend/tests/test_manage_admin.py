@@ -152,6 +152,7 @@ def test_reset_replaces_password_unlocks_and_logs_out(
     log_in(browser)
     user = db.scalars(select(User)).one()
     user.must_change_password = True
+    user.temporary_password_expires_at = datetime.now(UTC)
     user.failed_login_count = MAX_FAILED_LOGINS
     user.locked_until = datetime.now(UTC) + timedelta(minutes=15)
     db.commit()
@@ -164,6 +165,7 @@ def test_reset_replaces_password_unlocks_and_logs_out(
     assert log_in(browser, CHOSEN) == 401
     assert log_in(browser, REPLACEMENT) == 200
     assert browser.get(ME).json()["must_change_password"] is False
+    assert user.temporary_password_expires_at is None
 
 
 def test_reset_only_applies_to_active_admins(

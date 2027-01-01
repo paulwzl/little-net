@@ -20,6 +20,7 @@
 - 閒置或超過最長天數後須重新登入，時間由設定 `login_session` 決定。可以同時登入多台裝置；修改密碼後，其他裝置的登入立即失效。
 - 密碼連續錯誤 5 次，鎖定帳號 15 分鐘，修改密碼時輸入錯誤的目前密碼也計入。鎖定期間不能重新登入，已登入的裝置不受影響。
 - 密碼須為 15 到 128 個字，不強制大小寫或符號，不可包含帳號，也不可使用常見的密碼，或由同一段文字重複組成的密碼。
+- 新增使用者和重設密碼時，由系統產生臨時密碼，7 天內有效，登入後必須修改。過期後不能登入，回傳 401 和 `temporary_password_expired`，由系統管理員再次重設。
 - 須修改密碼的使用者，修改前只能使用 `/auth/me`、`/auth/change-password` 和 `/auth/logout`，其他 API 回傳 403 和 `password_change_required`。
 - 除了 `/auth/login` 和 `/health`，所有 API 都必須登入。`/health` 只回傳系統是否正常，供部署與監控使用。
 - 手機若做成 APP，再另外增加適合 APP 的登入方式。
@@ -29,12 +30,14 @@
 - 每個 API 都在後端檢查權限，不能只靠前端隱藏按鈕。系統管理員擁有所有權限，不需逐項設定。
 - 刪除客戶、料號、物流業者，以及修改料號與品名，只限系統管理員，不能在角色權限中開放給其他角色。
 - 已被發貨單使用（含已作廢）的客戶、料號、物流業者，系統管理員也不能刪除，回傳 409。
+- 後台的 API（`/users`、`/user-sessions`、`/roles`、`/audit-logs`）只限系統管理員。
+- 系統管理員不能停用自己、不能重設自己的密碼（改用 `/auth/change-password`），也不能從裝置清單登出目前的裝置（改用 `/auth/logout`），回傳 409。因為不能停用自己，至少會保留一位系統管理員。
 - 各角色能使用哪些 API，待權限表定案後補上。
 
 ### 回傳內容
 
 - 回傳欄位在 `backend/app/schemas/` 逐一列出，不直接回傳整筆資料表。
-- 密碼（含加密後）、推播金鑰、附件儲存位置，任何 API 都不可回傳。
+- 密碼（含加密後）、推播金鑰、附件儲存位置，任何 API 都不可回傳。唯一的例外是臨時密碼，只在新增使用者和重設密碼時回傳一次。
 
 ### 清單
 
@@ -92,10 +95,12 @@
 | POST | `/auth/change-password` | 修改自己的密碼 | `users` |
 | GET | `/auth/sessions` | 自己登入中的裝置 | `user_sessions` |
 | DELETE | `/auth/sessions/{id}` | 登出指定裝置 | `user_sessions` |
-| DELETE | `/users/{id}/sessions` | 管理員登出某位使用者的所有裝置 | `user_sessions` |
+| GET | `/user-sessions` | 所有使用者登入中的裝置 | `user_sessions`、`users` |
+| DELETE | `/user-sessions/{id}` | 管理員登出指定裝置 | `user_sessions` |
 | GET、POST | `/users` | 使用者清單、新增 | `users` |
-| GET、PATCH | `/users/{id}` | 查看、修改、停用 | `users` |
+| PATCH | `/users/{id}` | 修改姓名、停用或重新啟用 | `users` |
 | POST | `/users/{id}/reset-password` | 重設密碼，下次登入須修改 | `users` |
+| POST | `/users/{id}/unlock` | 解除登入鎖定 | `users` |
 | GET | `/roles` | 角色清單與權限 | `roles`、`role_permissions` |
 | PUT | `/roles/{id}/permissions` | 設定角色權限 | `role_permissions` |
 | GET | `/audit-logs` | 操作紀錄 | `audit_logs` |

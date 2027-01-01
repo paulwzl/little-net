@@ -51,6 +51,7 @@ def reset_admin_password(db: Session, username: str, password: str) -> None:
     ensure_acceptable_password(password, user.username, "password")
     user.password_hash = hash_password(password)
     user.must_change_password = False
+    user.temporary_password_expires_at = None
     user.failed_login_count = 0
     user.locked_until = None
     revoke_sessions(db, user)

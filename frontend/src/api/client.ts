@@ -30,7 +30,9 @@ export function onSessionEnded(listener: () => void): () => void {
   }
 }
 
-export async function request(path: string, method: 'GET' | 'POST', body?: object) {
+type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE'
+
+export async function request(path: string, method: Method, body?: object) {
   const response = await send(path, method, body)
   if (response.ok) return response
 

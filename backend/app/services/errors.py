@@ -14,6 +14,14 @@ class PermissionDeniedError(ServiceError):
     pass
 
 
+class NotFoundError(ServiceError):
+    pass
+
+
+class ConflictError(ServiceError):
+    pass
+
+
 class InvalidInputError(ServiceError):
     pass
 

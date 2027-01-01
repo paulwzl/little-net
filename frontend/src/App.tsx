@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Route, Routes } from 'react-router'
-import { type CurrentUser, getCurrentUser, logOut } from './api/auth'
+import { type CurrentUser, getCurrentUser, isAdmin, logOut } from './api/auth'
 import { ApiError, onSessionEnded } from './api/client'
 import { AppShell } from './components/AppShell'
 import { clearLoginRecord, hasLoginRecord, saveLoginRecord } from './loginRecord'
+import { AdminPage } from './pages/admin/AdminPage'
+import { SessionsPanel } from './pages/admin/SessionsPanel'
+import { UsersPanel } from './pages/admin/UsersPanel'
 import { HomePage } from './pages/HomePage'
 import { LoginPage } from './pages/LoginPage'
 import { RequiredPasswordPage } from './pages/RequiredPasswordPage'
@@ -109,6 +112,7 @@ export function App() {
         element={
           <AppShell
             userName={user.display_name}
+            isAdmin={isAdmin(user)}
             logOutError={logOutError}
             onLogOut={endSession}
             onSelectPage={() => setLogOutError('')}
@@ -117,6 +121,22 @@ export function App() {
       >
         <Route index element={<HomePage />} />
         <Route path="settings" element={<SettingsPage username={user.username} />} />
+        {isAdmin(user) ? (
+          <Route path="admin" element={<AdminPage />}>
+            <Route
+              index
+              element={
+                <UsersPanel
+                  currentUserId={user.id}
+                  onOwnNameChanged={(name) => startSession({ ...user, display_name: name })}
+                />
+              }
+            />
+            <Route path="sessions" element={<SessionsPanel />} />
+          </Route>
+        ) : (
+          <Route path="admin/*" element={<p className="card">只有系統管理員可以使用後台</p>} />
+        )}
         <Route path="*" element={<UnavailablePage />} />
       </Route>
     </Routes>
