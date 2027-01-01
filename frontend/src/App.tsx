@@ -5,6 +5,7 @@ import { ApiError, onSessionEnded } from './api/client'
 import { AppShell } from './components/AppShell'
 import { clearLoginRecord, hasLoginRecord, saveLoginRecord } from './loginRecord'
 import { AdminPage } from './pages/admin/AdminPage'
+import { AuditLogsPanel } from './pages/admin/AuditLogsPanel'
 import { SessionsPanel } from './pages/admin/SessionsPanel'
 import { UsersPanel } from './pages/admin/UsersPanel'
 import { HomePage } from './pages/HomePage'
@@ -133,6 +134,7 @@ export function App() {
               }
             />
             <Route path="sessions" element={<SessionsPanel />} />
+            <Route path="audit-logs" element={<AuditLogsPanel />} />
           </Route>
         ) : (
           <Route path="admin/*" element={<p className="card">只有系統管理員可以使用後台</p>} />

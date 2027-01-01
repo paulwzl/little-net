@@ -1,7 +1,7 @@
 import json
 import logging
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -10,7 +10,7 @@ import pytest
 from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import delete, select, text
+from sqlalchemy import select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -20,8 +20,9 @@ from app.db import get_db, get_engine
 from app.main import app
 from app.models import AuditLog, Role, RolePermission, SystemSetting, User, UserSession
 from app.services import auth
+from app.services.audit_logs import RequestSource
 from app.services.auth import CurrentLogin
-from app.services.errors import ServiceError
+from app.services.errors import NotAuthenticatedError, ServiceError
 from app.services.passwords import hash_password
 
 LOGIN = "/api/v1/auth/login"
@@ -32,6 +33,7 @@ CHANGE = "/api/v1/auth/change-password"
 CURRENT = "春天出貨順利-original-phrase"
 REPLACEMENT = "秋天出貨順利-another-phrase"
 WRONG = "not-the-right-phrase"
+SOURCE = RequestSource("Test Browser", "192.0.2.1")
 
 PUBLIC_APIS = {("POST", LOGIN), ("GET", "/api/v1/health")}
 
@@ -146,11 +148,16 @@ def test_account_is_locked_on_fifth_failure(browser: TestClient, db: Session, us
     locked = log_in(browser)
     assert locked.status_code == 429
     assert locked.json()["message"] == "密碼連續錯誤次數過多，請於 15 分鐘後再試"
-    assert db.scalars(select(AuditLog.message)).all() == ["密碼連續錯誤 5 次，暫時鎖定帳號"]
+    assert db.scalars(select(AuditLog.message)).all() == [
+        *["帳號 Tester 登入失敗：密碼錯誤"] * 5,
+        "帳號 Tester 密碼連續錯誤 5 次，暫時鎖定",
+    ]
 
 
 @pytest.fixture
-def committed_user(migrated_database: None) -> Iterator[User]:
+def committed_user(
+    delete_committed_users: Callable[[list[int]], None],
+) -> Iterator[User]:
     """同時操作須使用多個資料庫連線，資料要真的寫入，結束後刪除。"""
     with Session(get_engine(), expire_on_commit=False) as session:
         role = session.scalars(select(Role).where(Role.code == "warehouse")).one()
@@ -163,21 +170,48 @@ def committed_user(migrated_database: None) -> Iterator[User]:
         session.add(new_user)
         session.commit()
         yield new_user
-        session.execute(delete(AuditLog).where(AuditLog.entity_id == new_user.id))
-        session.execute(delete(User).where(User.id == new_user.id))
-        session.commit()
+    delete_committed_users([new_user.id])
 
 
 def test_simultaneous_wrong_passwords_cannot_bypass_lock(committed_user: User) -> None:
     def failure_code(attempt: int) -> str:
         with Session(get_engine()) as session, pytest.raises(ServiceError) as error:
-            auth.log_in(session, committed_user.username, f"{WRONG}-{attempt}", None, None)
+            auth.log_in(session, committed_user.username, f"{WRONG}-{attempt}", SOURCE)
         return error.value.code
 
     with ThreadPoolExecutor(max_workers=10) as executor:
         codes = Counter(executor.map(failure_code, range(10)))
 
     assert codes == {"login_failed": 4, "account_locked": 6}
+
+
+@pytest.mark.parametrize(
+    ("values", "message"),
+    [
+        ({"is_active": False}, "帳號已停用"),
+        (
+            {
+                "must_change_password": True,
+                "temporary_password_expires_at": datetime(2026, 1, 1, tzinfo=UTC),
+            },
+            "臨時密碼已過期",
+        ),
+    ],
+    ids=["disabled", "expired"],
+)
+def test_rejected_login_with_correct_password_is_saved(
+    committed_user: User, values: dict[str, object], message: str
+) -> None:
+    with Session(get_engine()) as session:
+        session.execute(update(User).where(User.id == committed_user.id).values(values))
+        session.commit()
+
+    with Session(get_engine()) as session, pytest.raises(NotAuthenticatedError):
+        auth.log_in(session, committed_user.username, CURRENT, SOURCE)
+
+    with Session(get_engine()) as session:
+        saved = session.scalars(select(AuditLog.message)).all()
+    assert saved == [f"帳號 concurrent-tester 登入失敗：{message}"]
 
 
 def test_success_resets_failure_count(browser: TestClient, user: User) -> None:
@@ -305,7 +339,7 @@ def test_change_password_logs_out_other_devices_only(
     assert other_browser.get(ME).status_code == 401
     assert log_in(other_browser).status_code == 401
     assert log_in(other_browser, REPLACEMENT).status_code == 200
-    assert db.scalars(select(AuditLog.message)).all() == ["修改自己的密碼，並登出其他裝置"]
+    assert "修改自己的密碼，並登出其他裝置" in db.scalars(select(AuditLog.message)).all()
 
 
 @pytest.mark.parametrize(

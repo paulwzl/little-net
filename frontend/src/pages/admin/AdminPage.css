@@ -56,6 +56,10 @@
   text-align: right;
 }
 
+.audit-log-table td:last-child {
+  text-align: left;
+}
+
 .admin-table .button {
   min-height: 36px;
   white-space: nowrap;
@@ -141,6 +145,11 @@
 
   .admin-table td:last-child {
     justify-content: flex-end;
+  }
+
+  .audit-log-table td:last-child {
+    justify-content: space-between;
+    text-align: right;
   }
 
   .admin-table .button {

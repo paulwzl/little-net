@@ -1,12 +1,10 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Query, status
-from pydantic import AfterValidator
 
 from app.api.dependencies import AdminLogin, DbSession
-from app.schemas.common import PageNumber, PageSize, RecordId
+from app.schemas.common import PageNumber, PageSize, RecordId, SearchText
 from app.schemas.errors import ErrorOut
-from app.schemas.text import reject_null_character
 from app.schemas.users import (
     TemporaryPasswordOut,
     UserCreateIn,
@@ -37,11 +35,7 @@ router = APIRouter(
 def list_users(
     login: AdminLogin,
     db: DbSession,
-    search: Annotated[
-        str,
-        Query(max_length=100, description="姓名或帳號的一部分"),
-        AfterValidator(reject_null_character),
-    ] = "",
+    search: Annotated[SearchText, Query(description="姓名或帳號的一部分")] = "",
     is_active: bool | None = None,
     page: PageNumber = 1,
     page_size: PageSize = 50,

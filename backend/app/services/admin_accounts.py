@@ -2,7 +2,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Role, User
-from app.services.auth import ADMIN_ROLE_CODE, add_user_audit_log, revoke_sessions
+from app.services.audit_logs import AuditedEntity, add_audit_log
+from app.services.auth import ADMIN_ROLE_CODE, revoke_sessions
 from app.services.errors import InvalidInputError
 from app.services.passwords import ensure_acceptable_password, hash_password
 
@@ -37,7 +38,9 @@ def create_first_admin(db: Session, username: str, password: str) -> None:
     )
     db.add(user)
     db.flush()
-    add_user_audit_log(db, user, None, "以主機指令建立系統管理員")
+    add_audit_log(
+        db, None, AuditedEntity.USERS, user.id, f"以主機指令建立系統管理員 {user.username}"
+    )
     db.commit()
 
 
@@ -55,11 +58,19 @@ def reset_admin_password(db: Session, username: str, password: str) -> None:
     user.failed_login_count = 0
     user.locked_until = None
     revoke_sessions(db, user)
-    add_user_audit_log(db, user, None, "以主機指令重設密碼，並登出所有裝置")
+    add_audit_log(
+        db,
+        None,
+        AuditedEntity.USERS,
+        user.id,
+        f"以主機指令重設使用者 {user.username} 的密碼，並登出所有裝置",
+    )
     db.commit()
 
 
 def _find_user(db: Session, username: str) -> User | None:
     return db.scalar(
-        select(User).where(func.lower(User.username) == func.lower(username)).with_for_update()
+        select(User)
+        .where(func.lower(User.username) == func.lower(username))
+        .with_for_update(key_share=True)
     )

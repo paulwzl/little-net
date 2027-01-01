@@ -11,6 +11,9 @@ export function AdminPage() {
         <NavLink to="/admin/sessions" className="button">
           登入中的裝置
         </NavLink>
+        <NavLink to="/admin/audit-logs" className="button">
+          操作紀錄
+        </NavLink>
       </nav>
       <Outlet />
     </>
