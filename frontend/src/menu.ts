@@ -1,6 +1,7 @@
 interface MenuItem {
   path: string
   label: string
+  adminOnly?: boolean
 }
 
 interface MenuGroup {
@@ -37,11 +38,13 @@ export const MENU: MenuGroup[] = [
     label: '系統',
     items: [
       { path: '/settings', label: '設定' },
-      { path: '/admin', label: '後台' },
+      { path: '/admin', label: '後台', adminOnly: true },
     ],
   },
 ]
 
 export function findPageName(path: string): string | undefined {
-  return MENU.flatMap((group) => group.items).find((item) => item.path === path)?.label
+  return MENU.flatMap((group) => group.items).find(
+    (item) => path === item.path || path.startsWith(`${item.path}/`),
+  )?.label
 }

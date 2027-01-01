@@ -10,6 +10,10 @@ export interface CurrentUser {
   must_change_password: boolean
 }
 
+export function isAdmin(user: CurrentUser): boolean {
+  return user.role_code === 'admin'
+}
+
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   try {
     return await readCurrentUser(await request('/auth/me', 'GET'))

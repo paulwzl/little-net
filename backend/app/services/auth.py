@@ -5,7 +5,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy import ColumnElement, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -59,6 +59,10 @@ def log_in(
         raise _login_failed()
 
     now = datetime.now(UTC)
+    if temporary_password_expired(user, now):
+        raise NotAuthenticatedError(
+            "temporary_password_expired", "臨時密碼已過期，請聯絡系統管理員重設"
+        )
     max_time = get_login_limits(db).max_time
     token = secrets.token_urlsafe(32)
     session = UserSession(
@@ -77,21 +81,15 @@ def log_in(
 
 def find_login(db: Session, token: str | None) -> CurrentLogin:
     if token is None:
-        raise _not_logged_in()
+        raise not_logged_in()
     now = datetime.now(UTC)
     row = db.execute(
         select(UserSession, User)
         .join(User, User.id == UserSession.user_id)
-        .where(
-            UserSession.token_hash == _hash_token(token),
-            UserSession.revoked_at.is_(None),
-            UserSession.expires_at > now,
-            UserSession.last_seen_at > now - get_login_limits(db).idle_time,
-            User.is_active,
-        )
+        .where(UserSession.token_hash == _hash_token(token), *active_session_conditions(db, now))
     ).one_or_none()
     if row is None:
-        raise _not_logged_in()
+        raise not_logged_in()
     session, user = row
     if now - session.last_seen_at >= LAST_SEEN_UPDATE_INTERVAL:
         session.last_seen_at = now
@@ -118,6 +116,7 @@ def change_password(
 
     user.password_hash = hash_password(new_password)
     user.must_change_password = False
+    user.temporary_password_expires_at = None
     revoke_sessions(db, user, UserSession.id != login.session.id)
     add_user_audit_log(db, user, user.id, "修改自己的密碼，並登出其他裝置")
     db.commit()
@@ -135,13 +134,51 @@ def ensure_password_changed(login: CurrentLogin) -> None:
         raise PermissionDeniedError("password_change_required", "請先修改密碼，再使用其他功能")
 
 
+def ensure_admin(login: CurrentLogin) -> None:
+    if login.role.code != ADMIN_ROLE_CODE:
+        raise _permission_denied()
+
+
 def ensure_permission(login: CurrentLogin, permission: str) -> None:
     if login.role.code != ADMIN_ROLE_CODE and permission not in login.permissions:
-        raise PermissionDeniedError("permission_denied", "您沒有使用這項功能的權限")
+        raise _permission_denied()
 
 
-def add_user_audit_log(db: Session, user: User, actor_id: int | None, message: str) -> None:
-    db.add(AuditLog(user_id=actor_id, entity_type="users", entity_id=user.id, message=message))
+def temporary_password_expired(user: User, now: datetime) -> bool:
+    expires_at = user.temporary_password_expires_at
+    return user.must_change_password and expires_at is not None and expires_at <= now
+
+
+def active_session_conditions(db: Session, now: datetime) -> tuple[ColumnElement[bool], ...]:
+    return (
+        UserSession.revoked_at.is_(None),
+        UserSession.expires_at > now,
+        UserSession.last_seen_at > now - get_login_limits(db).idle_time,
+        User.is_active.is_(True),
+        or_(
+            User.must_change_password.is_(False),
+            User.temporary_password_expires_at.is_(None),
+            User.temporary_password_expires_at > now,
+        ),
+    )
+
+
+def add_user_audit_log(
+    db: Session,
+    user: User,
+    actor_id: int | None,
+    message: str,
+    changes: dict[str, object] | None = None,
+) -> None:
+    db.add(
+        AuditLog(
+            user_id=actor_id,
+            entity_type="users",
+            entity_id=user.id,
+            message=message,
+            changes=changes,
+        )
+    )
 
 
 def revoke_sessions(db: Session, user: User, *conditions: ColumnElement[bool]) -> None:
@@ -203,7 +240,11 @@ def _login_failed() -> NotAuthenticatedError:
     return NotAuthenticatedError("login_failed", "帳號或密碼錯誤")
 
 
-def _not_logged_in() -> NotAuthenticatedError:
+def _permission_denied() -> PermissionDeniedError:
+    return PermissionDeniedError("permission_denied", "您沒有使用這項功能的權限")
+
+
+def not_logged_in() -> NotAuthenticatedError:
     return NotAuthenticatedError("not_logged_in", "尚未登入或登入已逾時，請重新登入")
 
 

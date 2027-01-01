@@ -5,12 +5,19 @@ import './AppShell.css'
 
 interface AppShellProps {
   userName: string
+  isAdmin: boolean
   logOutError: string
   onLogOut: () => void
   onSelectPage: () => void
 }
 
-export function AppShell({ userName, logOutError, onLogOut, onSelectPage }: AppShellProps) {
+export function AppShell({
+  userName,
+  isAdmin,
+  logOutError,
+  onLogOut,
+  onSelectPage,
+}: AppShellProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLElement>(null)
@@ -68,11 +75,13 @@ export function AppShell({ userName, logOutError, onLogOut, onSelectPage }: AppS
         {MENU.map((group) => (
           <section key={group.label}>
             <h2>{group.label}</h2>
-            {group.items.map((item) => (
-              <NavLink key={item.path} to={item.path} onClick={selectPage}>
-                {item.label}
-              </NavLink>
-            ))}
+            {group.items
+              .filter((item) => isAdmin || !item.adminOnly)
+              .map((item) => (
+                <NavLink key={item.path} to={item.path} onClick={selectPage}>
+                  {item.label}
+                </NavLink>
+              ))}
           </section>
         ))}
         <div className="shell-account">

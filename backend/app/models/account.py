@@ -42,6 +42,7 @@ class User(IdMixin, CreatedAtMixin, UpdatedAtMixin, Base):
     role_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("roles.id"))
     is_active: Mapped[bool] = mapped_column(server_default=true())
     must_change_password: Mapped[bool] = mapped_column(server_default=false())
+    temporary_password_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failed_login_count: Mapped[int] = mapped_column(server_default=text("0"))
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

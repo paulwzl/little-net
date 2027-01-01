@@ -1,3 +1,4 @@
+import secrets
 from functools import lru_cache
 from pathlib import Path
 
@@ -8,6 +9,10 @@ from app.services.errors import InvalidInputError
 
 PASSWORD_MIN_LENGTH = 15
 PASSWORD_MAX_LENGTH = 128
+TEMPORARY_PASSWORD_GROUPS = 4
+TEMPORARY_PASSWORD_GROUP_LENGTH = 4
+# 用於臨時密碼，不含容易看錯的字：0、o、1、i、l
+EASY_TO_READ_CHARACTERS = "abcdefghjkmnpqrstuvwxyz23456789"
 COMMON_PASSWORDS_FILE = Path(__file__).with_name("common_passwords.txt")
 
 # OWASP 建議的最低參數。每次登入使用 19 MiB 記憶體，提高前須考量同時登入的人數
@@ -16,6 +21,15 @@ _hasher = PasswordHasher(time_cost=2, memory_cost=19 * 1024, parallelism=1)
 
 def hash_password(password: str) -> str:
     return _hasher.hash(password)
+
+
+def generate_temporary_password() -> str:
+    return "-".join(
+        "".join(
+            secrets.choice(EASY_TO_READ_CHARACTERS) for _ in range(TEMPORARY_PASSWORD_GROUP_LENGTH)
+        )
+        for _ in range(TEMPORARY_PASSWORD_GROUPS)
+    )
 
 
 def password_matches(password_hash: str, password: str) -> bool:

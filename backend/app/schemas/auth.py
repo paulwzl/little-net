@@ -2,12 +2,7 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, Field, SecretStr
 
-
-def _reject_null_character(value: str) -> str:
-    # PostgreSQL 的文字欄位不能存放這個字元
-    if "\x00" in value:
-        raise ValueError("不可包含空字元")
-    return value
+from app.schemas.text import reject_null_character
 
 
 def _reject_incomplete_character(value: SecretStr) -> SecretStr:
@@ -18,7 +13,7 @@ def _reject_incomplete_character(value: SecretStr) -> SecretStr:
 
 
 Username = Annotated[
-    str, Field(min_length=1, max_length=100), AfterValidator(_reject_null_character)
+    str, Field(min_length=1, max_length=100), AfterValidator(reject_null_character)
 ]
 Password = Annotated[
     SecretStr,

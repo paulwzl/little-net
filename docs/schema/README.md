@@ -156,6 +156,7 @@ erDiagram
 | `role_id` | bigint | 是 | 角色（連結 `roles`） |
 | `is_active` | boolean | 是 | 是否啟用 |
 | `must_change_password` | boolean | 是 | 下次登入須修改密碼 |
+| `temporary_password_expires_at` | timestamptz | 否 | 臨時密碼的到期時間，自行修改密碼後清空 |
 | `failed_login_count` | integer | 是 | 連續登入失敗次數 |
 | `locked_until` | timestamptz | 否 | 暫時鎖定到何時 |
 | `last_login_at` | timestamptz | 否 | 最後登入時間 |
