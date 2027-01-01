@@ -7,14 +7,16 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import delete, select, text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.db import get_db, get_engine
 from app.main import app
 from app.models import AuditLog, Role, User, UserSession
-from app.services import user_sessions, users
+from app.services import auth, user_sessions, users
+from app.services.admin_accounts import reset_admin_password
 from app.services.admin_changes import begin_admin_change
+from app.services.audit_logs import AuditActor, AuditedEntity, RequestSource, add_audit_log
 from app.services.auth import CurrentLogin, revoke_sessions
 from app.services.errors import NotAuthenticatedError, NotFoundError
 from app.services.passwords import hash_password
@@ -27,6 +29,7 @@ SESSIONS = "/api/v1/user-sessions"
 
 ORIGINAL = "管理後台-original-phrase"
 CHOSEN = "自己選的-original-phrase"
+SOURCE = RequestSource("Test Browser", "192.0.2.1")
 
 
 def new_user(db: Session, username: str, role_code: str = "admin", **values: object) -> User:
@@ -378,7 +381,7 @@ def test_locked_user_can_be_unlocked(
 
     assert log_in(browser, "helper", CHOSEN).status_code == 401
     assert log_in(browser, "helper").status_code == 200
-    assert audit_logs(db, user)[1:] == [(admin.id, "解除使用者 helper 的登入鎖定")]
+    assert audit_logs(db, user) == [(admin.id, "解除使用者 helper 的登入鎖定")]
 
 
 @pytest.mark.parametrize(
@@ -478,7 +481,14 @@ def test_one_device_can_be_logged_out(
     assert kept.get(ME).status_code == 200
     assert admin_browser.delete(f"{SESSIONS}/{lost_id}").status_code == 404
     message = f"強制登出使用者 helper 的裝置（登入編號 {lost_id}）"
-    assert audit_logs(db, user) == [(admin.id, message)]
+    log = db.scalars(select(AuditLog).order_by(AuditLog.id.desc())).first()
+    assert log is not None
+    assert (log.user_id, log.entity_type, log.entity_id, log.message) == (
+        admin.id,
+        "user_sessions",
+        lost_id,
+        message,
+    )
 
 
 def test_current_device_cannot_be_logged_out_from_list(admin_browser: TestClient) -> None:
@@ -491,7 +501,9 @@ def test_current_device_cannot_be_logged_out_from_list(admin_browser: TestClient
 
 
 @pytest.fixture
-def committed_logins(migrated_database: None) -> Iterator[list[CurrentLogin]]:
+def committed_logins(
+    delete_committed_users: Callable[[list[int]], None],
+) -> Iterator[list[CurrentLogin]]:
     with Session(get_engine(), expire_on_commit=False) as db:
         logins = []
         for number in range(2):
@@ -505,16 +517,19 @@ def committed_logins(migrated_database: None) -> Iterator[list[CurrentLogin]]:
             db.add(session)
             db.commit()
             logins.append(
-                CurrentLogin(user, db.get_one(Role, user.role_id), session, frozenset(), "")
+                CurrentLogin(
+                    user,
+                    db.get_one(Role, user.role_id),
+                    session,
+                    frozenset(),
+                    "",
+                    AuditActor(user.id, session.id, SOURCE),
+                )
             )
         db.expunge_all()
     yield logins
     ids = [login.user.id for login in logins]
-    with Session(get_engine()) as db:
-        db.execute(delete(AuditLog).where(AuditLog.user_id.in_(ids)))
-        db.execute(delete(UserSession).where(UserSession.user_id.in_(ids)))
-        db.execute(delete(User).where(User.id.in_(ids)))
-        db.commit()
+    delete_committed_users(ids)
 
 
 @pytest.mark.parametrize(
@@ -603,3 +618,31 @@ def test_own_device_can_be_logged_out_while_changing_password(
 
         with pytest.raises(NotFoundError):
             waiting.result()
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [
+        lambda db, own, admin, target: auth.log_in(db, target.user.username, ORIGINAL, SOURCE),
+        lambda db, own, admin, target: auth.log_out(db, own),
+        lambda db, own, admin, target: auth.change_password(db, own, ORIGINAL, CHOSEN),
+        lambda db, own, admin, target: users.update_user(
+            db, admin, target.user.id, display_name=None, is_active=False
+        ),
+        lambda db, own, admin, target: user_sessions.end_session(db, admin, target.session.id),
+        lambda db, own, admin, target: reset_admin_password(db, target.user.username, CHOSEN),
+    ],
+    ids=["log_in", "log_out", "change_password", "update_user", "end_session", "command"],
+)
+def test_operation_does_not_wait_for_audit_log_being_added(
+    committed_logins: list[CurrentLogin], operation: Callable[..., object]
+) -> None:
+    """新增操作紀錄時，資料庫會鎖住相關的使用者和登入；如果其他操作須等待，就可能互相卡死。"""
+    admin_login, target_login = committed_logins
+    with Session(get_engine()) as adding_log, Session(get_engine()) as db:
+        own_login = auth.log_in(db, target_login.user.username, ORIGINAL, SOURCE).current
+        add_audit_log(adding_log, own_login.actor, AuditedEntity.USERS, None, "其他操作")
+        adding_log.flush()
+        db.execute(text("SET LOCAL lock_timeout = '1s'"))
+
+        operation(db, own_login, admin_login, target_login)

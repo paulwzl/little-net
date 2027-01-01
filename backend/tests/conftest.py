@@ -1,6 +1,6 @@
 import os
 import secrets
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -21,10 +21,12 @@ os.environ["SECRET_KEY"] = secrets.token_urlsafe(32)
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import delete, text  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from app.db import get_engine  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models import AuditLog, User, UserSession  # noqa: E402
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 
@@ -53,3 +55,19 @@ def db(migrated_database: None) -> Iterator[Session]:
         with Session(connection, join_transaction_mode="create_savepoint") as session:
             yield session
         transaction.rollback()
+
+
+@pytest.fixture(scope="session")
+def delete_committed_users(migrated_database: None) -> Callable[[list[int]], None]:
+    """刪除真的寫入資料庫的測試帳號。操作紀錄不能刪除，須暫時解除限制。"""
+
+    def delete_users(user_ids: list[int]) -> None:
+        with Session(get_engine()) as session:
+            session.execute(text("ALTER TABLE audit_logs DISABLE TRIGGER audit_logs_append_only"))
+            session.execute(delete(AuditLog))
+            session.execute(text("ALTER TABLE audit_logs ENABLE TRIGGER audit_logs_append_only"))
+            session.execute(delete(UserSession).where(UserSession.user_id.in_(user_ids)))
+            session.execute(delete(User).where(User.id.in_(user_ids)))
+            session.commit()
+
+    return delete_users

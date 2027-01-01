@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-import { ApiError } from '../../api/client'
+import { useCallback, useState } from 'react'
 import {
   listUsers,
   type NewTemporaryPassword,
@@ -16,6 +15,7 @@ import { formatDateTime } from '../../dateTime'
 import { CreateUserDialog } from './CreateUserDialog'
 import { EditUserDialog } from './EditUserDialog'
 import { TemporaryPasswordDialog } from './TemporaryPasswordDialog'
+import { useList } from './useList'
 
 const SEARCH_DELAY_MS = 300
 
@@ -39,41 +39,20 @@ interface UsersPanelProps {
 
 export function UsersPanel({ currentUserId, onOwnNameChanged }: UsersPanelProps) {
   const [filters, setFilters] = useState<UserFilters>({ search: '', isActive: '', page: 1 })
-  const [reloadCount, setReloadCount] = useState(0)
-  const [users, setUsers] = useState<User[]>()
-  const [total, setTotal] = useState(0)
-  const [errorMessage, setErrorMessage] = useState('')
+  const load = useCallback(() => listUsers(filters), [filters])
+  const {
+    items: users,
+    total,
+    errorMessage,
+    reload,
+  } = useList(load, filters.search ? SEARCH_DELAY_MS : 0)
   const [dialog, setDialog] = useState<OpenDialog>()
-
-  useEffect(() => {
-    let active = true
-    const timer = setTimeout(
-      () => {
-        listUsers(filters)
-          .then((result) => {
-            if (!active) return
-            setUsers(result.items)
-            setTotal(result.total)
-            setErrorMessage('')
-          })
-          .catch((error: unknown) => {
-            if (!(error instanceof ApiError)) throw error
-            if (active) setErrorMessage(error.message)
-          })
-      },
-      filters.search ? SEARCH_DELAY_MS : 0,
-    )
-    return () => {
-      active = false
-      clearTimeout(timer)
-    }
-  }, [filters, reloadCount])
 
   const closeDialog = () => setDialog(undefined)
 
   function finish(nextDialog?: OpenDialog) {
     setDialog(nextDialog)
-    setReloadCount((count) => count + 1)
+    reload()
   }
 
   return (

@@ -9,10 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.models import Role, User
 from app.services.admin_changes import begin_admin_change
+from app.services.audit_logs import AuditActor, AuditedEntity, add_audit_log
 from app.services.auth import (
     ADMIN_ROLE_CODE,
     CurrentLogin,
-    add_user_audit_log,
     revoke_sessions,
     temporary_password_expired,
 )
@@ -73,7 +73,7 @@ def create_user(
 ) -> NewTemporaryPassword:
     # 其他角色的權限尚未設定，目前只能新增系統管理員
     role = db.scalars(select(Role).where(Role.code == ADMIN_ROLE_CODE)).one()
-    actor_id = begin_admin_change(db, login)
+    actor = begin_admin_change(db, login)
     password = generate_temporary_password()
     user = User(username=username, display_name=display_name, role_id=role.id)
     _set_temporary_password(user, password)
@@ -85,7 +85,7 @@ def create_user(
         raise ConflictError(
             "username_duplicated", f"帳號 {username} 已經有人使用", "username"
         ) from error
-    add_user_audit_log(db, user, actor_id, f"新增使用者 {username}")
+    _add_log(db, actor, user, f"新增使用者 {username}")
     db.commit()
     return NewTemporaryPassword(_detail(db, user), password)
 
@@ -98,7 +98,7 @@ def update_user(
     display_name: str | None,
     is_active: bool | None,
 ) -> UserDetail:
-    actor_id = begin_admin_change(db, login)
+    actor = begin_admin_change(db, login)
     user = _get_user_for_update(db, user_id)
 
     if display_name is not None and display_name != user.display_name:
@@ -106,25 +106,25 @@ def update_user(
             "display_name": {"old": user.display_name, "new": display_name}
         }
         user.display_name = display_name
-        add_user_audit_log(db, user, actor_id, f"修改使用者 {user.username} 的姓名", changes)
+        _add_log(db, actor, user, f"修改使用者 {user.username} 的姓名", changes)
 
     if is_active is False and user.is_active:
-        if user.id == actor_id:
+        if user.id == actor.user_id:
             raise ConflictError("own_account_disable", "不能停用自己的帳號")
         user.is_active = False
         revoke_sessions(db, user)
-        add_user_audit_log(db, user, actor_id, f"停用使用者 {user.username}，並登出所有裝置")
+        _add_log(db, actor, user, f"停用使用者 {user.username}，並登出所有裝置")
     elif is_active and not user.is_active:
         user.is_active = True
-        add_user_audit_log(db, user, actor_id, f"重新啟用使用者 {user.username}")
+        _add_log(db, actor, user, f"重新啟用使用者 {user.username}")
 
     db.commit()
     return _detail(db, user)
 
 
 def reset_password(db: Session, login: CurrentLogin, user_id: int) -> NewTemporaryPassword:
-    actor_id = begin_admin_change(db, login)
-    if user_id == actor_id:
+    actor = begin_admin_change(db, login)
+    if user_id == actor.user_id:
         raise ConflictError("own_password_reset", "請到「設定」修改自己的密碼")
     user = _get_user_for_update(db, user_id)
 
@@ -133,20 +133,30 @@ def reset_password(db: Session, login: CurrentLogin, user_id: int) -> NewTempora
     user.failed_login_count = 0
     user.locked_until = None
     revoke_sessions(db, user)
-    add_user_audit_log(db, user, actor_id, f"重設使用者 {user.username} 的密碼，並登出所有裝置")
+    _add_log(db, actor, user, f"重設使用者 {user.username} 的密碼，並登出所有裝置")
     db.commit()
     return NewTemporaryPassword(_detail(db, user), password)
 
 
 def unlock_user(db: Session, login: CurrentLogin, user_id: int) -> None:
-    actor_id = begin_admin_change(db, login)
+    actor = begin_admin_change(db, login)
     user = _get_user_for_update(db, user_id)
     if not _is_locked(user, datetime.now(UTC)):
         return
     user.failed_login_count = 0
     user.locked_until = None
-    add_user_audit_log(db, user, actor_id, f"解除使用者 {user.username} 的登入鎖定")
+    _add_log(db, actor, user, f"解除使用者 {user.username} 的登入鎖定")
     db.commit()
+
+
+def _add_log(
+    db: Session,
+    actor: AuditActor,
+    user: User,
+    message: str,
+    changes: dict[str, object] | None = None,
+) -> None:
+    add_audit_log(db, actor, AuditedEntity.USERS, user.id, message, changes)
 
 
 def _set_temporary_password(user: User, password: str) -> None:

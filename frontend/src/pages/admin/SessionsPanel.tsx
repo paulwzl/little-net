@@ -1,40 +1,20 @@
-import { useEffect, useState } from 'react'
-import { ApiError } from '../../api/client'
+import { useCallback, useState } from 'react'
 import { endSession, listSessions, type UserSession } from '../../api/userSessions'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { Pager } from '../../components/Pager'
 import { formatDateTime } from '../../dateTime'
 import { deviceName } from '../../deviceName'
+import { useList } from './useList'
 
 export function SessionsPanel() {
   const [page, setPage] = useState(1)
-  const [reloadCount, setReloadCount] = useState(0)
-  const [sessions, setSessions] = useState<UserSession[]>()
-  const [total, setTotal] = useState(0)
-  const [errorMessage, setErrorMessage] = useState('')
+  const load = useCallback(() => listSessions(page), [page])
+  const { items: sessions, total, errorMessage, reload } = useList(load, 0)
   const [selected, setSelected] = useState<UserSession>()
-
-  useEffect(() => {
-    let active = true
-    listSessions(page)
-      .then((result) => {
-        if (!active) return
-        setSessions(result.items)
-        setTotal(result.total)
-        setErrorMessage('')
-      })
-      .catch((error: unknown) => {
-        if (!(error instanceof ApiError)) throw error
-        if (active) setErrorMessage(error.message)
-      })
-    return () => {
-      active = false
-    }
-  }, [page, reloadCount])
 
   function closeAndReload() {
     setSelected(undefined)
-    setReloadCount((count) => count + 1)
+    reload()
   }
 
   return (

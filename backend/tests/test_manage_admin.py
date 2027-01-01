@@ -191,7 +191,10 @@ def test_commands_are_audited_and_never_show_password(
     main(["reset"])
 
     messages = db.scalars(select(AuditLog.message).order_by(AuditLog.id)).all()
-    assert messages == ["以主機指令建立系統管理員", "以主機指令重設密碼，並登出所有裝置"]
+    assert messages == [
+        "以主機指令建立系統管理員 admin",
+        "以主機指令重設使用者 admin 的密碼，並登出所有裝置",
+    ]
     output = capsys.readouterr()
     for text in (output.out, output.err, caplog.text, db.scalars(select(User.password_hash)).one()):
         assert CHOSEN not in text

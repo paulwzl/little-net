@@ -122,7 +122,7 @@ test('新增使用者後只顯示一次臨時密碼', async () => {
   expect(calls(fetchMock, 'POST')).toEqual([
     ['/api/v1/users', '{"username":"helper","display_name":"範例同事"}'],
   ])
-  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+  fireEvent.keyDown(await screen.findByRole('dialog', { name: '臨時密碼' }), { key: 'Escape' })
   expect(screen.getByText(TEMPORARY)).toBeTruthy()
 
   clickInDialog('我已記下')
@@ -238,4 +238,139 @@ test('可以強制登出其他裝置，但不能登出目前裝置', async () =>
   await waitForClosedDialog()
   await waitFor(() => expect(screen.queryByRole('button', { name: /^強制登出/ })).toBeNull())
   expect(calls(fetchMock, 'DELETE')).toEqual([['/api/v1/user-sessions/8', undefined]])
+})
+
+const RENAMED_LOG = {
+  id: 2,
+  created_at: '2026-12-31T16:30:00Z',
+  username: 'tester',
+  display_name: '測試人員',
+  session_id: 71,
+  device_label: 'Mozilla/5.0 (Windows NT 10.0) Chrome/140.0 Safari/537.36',
+  ip_address: '192.0.2.10',
+  entity_type: 'users',
+  message: '修改使用者 helper 的姓名',
+  changes: { display_name: { old: '舊的姓名', new: '範例同事' } },
+}
+const FAILED_LOGIN_LOG = {
+  ...RENAMED_LOG,
+  id: 1,
+  username: null,
+  display_name: null,
+  session_id: null,
+  device_label: null,
+  ip_address: '203.0.113.5',
+  entity_type: 'user_sessions',
+  message: '帳號 helper 登入失敗：密碼錯誤',
+  changes: {},
+}
+const AUDIT_LOGS: typeof REPLIES = {
+  'GET /audit-logs?page=1': [200, { items: [RENAMED_LOG, FAILED_LOGIN_LOG], total: 2 }],
+}
+
+test('操作紀錄顯示操作人、修改內容與使用的裝置', async () => {
+  openPage('/admin/audit-logs', AUDIT_LOGS)
+
+  const renamed = (await screen.findByText(/修改使用者 helper 的姓名/)).closest('tr')
+  expect(renamed?.textContent).toMatch(/2027\/01\/01\s00:30/)
+  for (const text of [
+    '測試人員（tester）',
+    '帳號管理',
+    '姓名：舊的姓名 改為 範例同事',
+    'Windows・Chrome',
+    '登入編號 71',
+    '192.0.2.10',
+  ]) {
+    expect(renamed?.textContent).toContain(text)
+  }
+  const failed = screen.getByText(/登入失敗/).closest('tr')
+  expect(failed?.textContent).toContain('未登入')
+  expect(failed?.textContent).toContain('無法辨識的裝置')
+  expect(failed?.textContent).toContain('203.0.113.5')
+})
+
+test('操作紀錄可以依條件查詢，並清除條件', async () => {
+  openPage('/admin/audit-logs', {
+    ...AUDIT_LOGS,
+    'GET /audit-logs?page=1&search=helper&entity_type=user_sessions&date_from=2026-12-01&date_to=2026-12-31':
+      [200, { items: [FAILED_LOGIN_LOG], total: 1 }],
+  })
+  await screen.findByText(/修改使用者 helper 的姓名/)
+
+  type('搜尋操作人、內容或 IP', 'helper')
+  type('類別', 'user_sessions')
+  type('開始日期', '2026-12-01')
+  type('結束日期', '2026-12-31')
+  await waitFor(() => expect(screen.queryByText(/修改使用者 helper 的姓名/)).toBeNull())
+  expect(screen.getByText(/登入失敗/)).toBeTruthy()
+
+  click('清除條件')
+  expect(await screen.findByText(/修改使用者 helper 的姓名/)).toBeTruthy()
+})
+
+test('操作紀錄可以換頁，改變條件後回到第 1 頁', async () => {
+  openPage('/admin/audit-logs', {
+    'GET /audit-logs?page=1': [200, { items: [RENAMED_LOG], total: 51 }],
+    'GET /audit-logs?page=2': [200, { items: [FAILED_LOGIN_LOG], total: 51 }],
+    'GET /audit-logs?page=1&entity_type=users': [200, { items: [RENAMED_LOG], total: 1 }],
+  })
+  await screen.findByText(/修改使用者 helper 的姓名/)
+
+  click('下一頁')
+  expect(await screen.findByText(/登入失敗/)).toBeTruthy()
+
+  type('類別', 'users')
+  expect(await screen.findByText(/修改使用者 helper 的姓名/)).toBeTruthy()
+})
+
+test('主機指令的操作人顯示為系統，沒有裝置', async () => {
+  const commandLog = {
+    ...FAILED_LOGIN_LOG,
+    ip_address: null,
+    entity_type: 'users',
+    message: '以主機指令建立系統管理員 admin',
+  }
+  openPage('/admin/audit-logs', {
+    'GET /audit-logs?page=1': [200, { items: [commandLog], total: 1 }],
+  })
+
+  const row = (await screen.findByText(/以主機指令/)).closest('tr')
+  expect(row?.textContent).toContain('系統帳號管理')
+  expect(row?.textContent).toContain('未記錄未記錄')
+})
+
+test('年份還沒輸入完時不列入條件', async () => {
+  openPage('/admin/audit-logs', {
+    ...AUDIT_LOGS,
+    'GET /audit-logs?page=1&date_from=2026-12-30': [200, { items: [FAILED_LOGIN_LOG], total: 1 }],
+  })
+  await screen.findByText(/修改使用者 helper 的姓名/)
+
+  type('開始日期', '0002-12-30')
+  type('結束日期', '0202-12-30')
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  expect(screen.getByRole('alert').textContent).toBe('')
+  expect(screen.getByText(/修改使用者 helper 的姓名/)).toBeTruthy()
+
+  type('結束日期', '')
+  type('開始日期', '2026-12-30')
+  await waitFor(() => expect(screen.queryByText(/修改使用者 helper 的姓名/)).toBeNull())
+})
+
+test('操作紀錄的條件有誤時顯示原因，不留下先前的結果', async () => {
+  openPage('/admin/audit-logs', {
+    'GET /audit-logs?page=1': [200, { items: [FAILED_LOGIN_LOG], total: 51 }],
+    'GET /audit-logs?page=1&date_from=2027-01-02&date_to=2027-01-01': [
+      422,
+      { code: 'date_range_invalid', message: '開始日期不能晚於結束日期' },
+    ],
+  })
+  await screen.findByText(/登入失敗/)
+
+  type('開始日期', '2027-01-02')
+  type('結束日期', '2027-01-01')
+
+  expect(await screen.findByText('開始日期不能晚於結束日期')).toBeTruthy()
+  expect(screen.queryByText(/登入失敗/)).toBeNull()
+  expect(screen.queryByRole('button', { name: '下一頁' })).toBeNull()
 })

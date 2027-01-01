@@ -9,7 +9,8 @@ from sqlalchemy import ColumnElement, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models import AuditLog, Role, RolePermission, User, UserSession
+from app.models import Role, RolePermission, User, UserSession
+from app.services.audit_logs import AuditActor, AuditedEntity, RequestSource, add_audit_log
 from app.services.errors import (
     InvalidInputError,
     NotAuthenticatedError,
@@ -28,7 +29,6 @@ ADMIN_ROLE_CODE = "admin"
 MAX_FAILED_LOGINS = 5
 LOCK_TIME = timedelta(minutes=15)
 LAST_SEEN_UPDATE_INTERVAL = timedelta(minutes=1)
-DEVICE_LABEL_MAX_LENGTH = 300
 
 
 @dataclass(frozen=True)
@@ -38,6 +38,7 @@ class CurrentLogin:
     session: UserSession
     permissions: frozenset[str]
     csrf_token: str
+    actor: AuditActor
 
 
 @dataclass(frozen=True)
@@ -47,19 +48,24 @@ class NewLogin:
     max_time: timedelta
 
 
-def log_in(
-    db: Session, username: str, password: str, device_label: str | None, ip_address: str | None
-) -> NewLogin:
+def log_in(db: Session, username: str, password: str, source: RequestSource) -> NewLogin:
     user = db.scalar(select(User).where(func.lower(User.username) == func.lower(username)))
     if user is None:
         # 帳號不存在時也計算一次，避免從回應時間猜出有哪些帳號
         password_matches(unknown_user_hash(), password)
         raise _login_failed()
-    if not _verify_password(db, user, password) or not user.is_active:
+    visitor = AuditActor(None, None, source)
+    if not _verify_password(db, user, password, visitor, "登入失敗：密碼錯誤"):
+        raise _login_failed()
+    if not user.is_active:
+        _add_login_log(db, visitor, user, "登入失敗：帳號已停用")
+        db.commit()
         raise _login_failed()
 
     now = datetime.now(UTC)
     if temporary_password_expired(user, now):
+        _add_login_log(db, visitor, user, "登入失敗：臨時密碼已過期")
+        db.commit()
         raise NotAuthenticatedError(
             "temporary_password_expired", "臨時密碼已過期，請聯絡系統管理員重設"
         )
@@ -68,18 +74,21 @@ def log_in(
     session = UserSession(
         user_id=user.id,
         token_hash=_hash_token(token),
-        device_label=device_label[:DEVICE_LABEL_MAX_LENGTH] if device_label else None,
-        ip_address=ip_address,
+        device_label=source.device_label,
+        ip_address=source.ip_address,
         last_seen_at=now,
         expires_at=now + max_time,
     )
     db.add(session)
     user.last_login_at = now
+    db.flush()
+    login = _current_login(db, user, session, token, source)
+    _add_login_log(db, login.actor, user, "登入", session.id)
     db.commit()
-    return NewLogin(_current_login(db, user, session, token), token, max_time)
+    return NewLogin(login, token, max_time)
 
 
-def find_login(db: Session, token: str | None) -> CurrentLogin:
+def find_login(db: Session, token: str | None, source: RequestSource) -> CurrentLogin:
     if token is None:
         raise not_logged_in()
     now = datetime.now(UTC)
@@ -94,11 +103,16 @@ def find_login(db: Session, token: str | None) -> CurrentLogin:
     if now - session.last_seen_at >= LAST_SEEN_UPDATE_INTERVAL:
         session.last_seen_at = now
         db.commit()
-    return _current_login(db, user, session, token)
+    return _current_login(db, user, session, token, source)
 
 
 def log_out(db: Session, login: CurrentLogin) -> None:
+    # 鎖住該次登入，避免重複送出時留下兩筆紀錄
+    db.refresh(login.session, with_for_update={"key_share": True})
+    if login.session.revoked_at is not None:
+        return
     login.session.revoked_at = datetime.now(UTC)
+    _add_login_log(db, login.actor, login.user, "登出", login.session.id)
     db.commit()
 
 
@@ -106,7 +120,9 @@ def change_password(
     db: Session, login: CurrentLogin, current_password: str, new_password: str
 ) -> None:
     user = login.user
-    if not _verify_password(db, user, current_password):
+    if not _verify_password(
+        db, user, current_password, login.actor, "修改密碼時，目前的密碼輸入錯誤"
+    ):
         raise InvalidInputError(
             "current_password_incorrect", "目前的密碼不正確", "current_password"
         )
@@ -118,7 +134,7 @@ def change_password(
     user.must_change_password = False
     user.temporary_password_expires_at = None
     revoke_sessions(db, user, UserSession.id != login.session.id)
-    add_user_audit_log(db, user, user.id, "修改自己的密碼，並登出其他裝置")
+    add_audit_log(db, login.actor, AuditedEntity.USERS, user.id, "修改自己的密碼，並登出其他裝置")
     db.commit()
 
 
@@ -163,24 +179,6 @@ def active_session_conditions(db: Session, now: datetime) -> tuple[ColumnElement
     )
 
 
-def add_user_audit_log(
-    db: Session,
-    user: User,
-    actor_id: int | None,
-    message: str,
-    changes: dict[str, object] | None = None,
-) -> None:
-    db.add(
-        AuditLog(
-            user_id=actor_id,
-            entity_type="users",
-            entity_id=user.id,
-            message=message,
-            changes=changes,
-        )
-    )
-
-
 def revoke_sessions(db: Session, user: User, *conditions: ColumnElement[bool]) -> None:
     db.execute(
         update(UserSession)
@@ -189,9 +187,18 @@ def revoke_sessions(db: Session, user: User, *conditions: ColumnElement[bool]) -
     )
 
 
-def _verify_password(db: Session, user: User, password: str) -> bool:
+def _add_login_log(
+    db: Session, actor: AuditActor, user: User, event: str, session_id: int | None = None
+) -> None:
+    message = f"帳號 {user.username} {event}"
+    add_audit_log(db, actor, AuditedEntity.USER_SESSIONS, session_id, message)
+
+
+def _verify_password(
+    db: Session, user: User, password: str, actor: AuditActor, failure_event: str
+) -> bool:
     # 鎖住該筆帳號，避免同時送出大量請求來規避失敗次數限制
-    db.refresh(user, with_for_update=True)
+    db.refresh(user, with_for_update={"key_share": True})
     now = datetime.now(UTC)
     if user.locked_until is not None:
         if user.locked_until > now:
@@ -204,16 +211,19 @@ def _verify_password(db: Session, user: User, password: str) -> bool:
         return True
 
     user.failed_login_count += 1
+    _add_login_log(db, actor, user, failure_event)
     if user.failed_login_count >= MAX_FAILED_LOGINS:
         user.locked_until = now + LOCK_TIME
-        add_user_audit_log(db, user, None, f"密碼連續錯誤 {MAX_FAILED_LOGINS} 次，暫時鎖定帳號")
+        _add_login_log(db, actor, user, f"密碼連續錯誤 {MAX_FAILED_LOGINS} 次，暫時鎖定")
         db.commit()
         raise _locked(LOCK_TIME)
     db.commit()
     return False
 
 
-def _current_login(db: Session, user: User, session: UserSession, token: str) -> CurrentLogin:
+def _current_login(
+    db: Session, user: User, session: UserSession, token: str, source: RequestSource
+) -> CurrentLogin:
     return CurrentLogin(
         user=user,
         role=db.get_one(Role, user.role_id),
@@ -224,6 +234,7 @@ def _current_login(db: Session, user: User, session: UserSession, token: str) ->
             )
         ),
         csrf_token=_csrf_token(token),
+        actor=AuditActor(user.id, session.id, source),
     )
 
 

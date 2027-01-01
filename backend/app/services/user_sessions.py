@@ -6,10 +6,10 @@ from sqlalchemy.orm import Session
 
 from app.models import User, UserSession
 from app.services.admin_changes import begin_admin_change
+from app.services.audit_logs import AuditedEntity, add_audit_log
 from app.services.auth import (
     CurrentLogin,
     active_session_conditions,
-    add_user_audit_log,
     revoke_sessions,
 )
 from app.services.errors import ConflictError, NotFoundError
@@ -33,7 +33,7 @@ def list_active_sessions(
 
 
 def end_session(db: Session, login: CurrentLogin, session_id: int) -> None:
-    actor_id = begin_admin_change(db, login)
+    actor = begin_admin_change(db, login)
     if session_id == login.session.id:
         raise ConflictError("current_session", "要登出目前的裝置，請使用「登出」")
     device_owner = (
@@ -47,7 +47,11 @@ def end_session(db: Session, login: CurrentLogin, session_id: int) -> None:
     if user is None:
         raise NotFoundError("session_not_found", "這個裝置已經登出")
     revoke_sessions(db, user, UserSession.id == session_id)
-    add_user_audit_log(
-        db, user, actor_id, f"強制登出使用者 {user.username} 的裝置（登入編號 {session_id}）"
+    add_audit_log(
+        db,
+        actor,
+        AuditedEntity.USER_SESSIONS,
+        session_id,
+        f"強制登出使用者 {user.username} 的裝置（登入編號 {session_id}）",
     )
     db.commit()

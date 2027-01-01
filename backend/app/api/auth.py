@@ -1,6 +1,6 @@
-from fastapi import APIRouter, Request, Response, status
+from fastapi import APIRouter, Response, status
 
-from app.api.dependencies import SESSION_COOKIE, DbSession, LoggedInBeforePasswordChange
+from app.api.dependencies import SESSION_COOKIE, DbSession, LoggedInBeforePasswordChange, Source
 from app.schemas.auth import ChangePasswordIn, CurrentUserOut, LoginIn
 from app.schemas.errors import ErrorOut
 from app.services import auth
@@ -23,14 +23,13 @@ router = APIRouter(
 
 @router.post("/login", summary="登入")
 def log_in(
-    credentials: LoginIn, request: Request, response: Response, db: DbSession
+    credentials: LoginIn, response: Response, db: DbSession, source: Source
 ) -> CurrentUserOut:
     new_login = auth.log_in(
         db,
         credentials.username.strip(),
         credentials.password.get_secret_value(),
-        device_label=request.headers.get("user-agent"),
-        ip_address=request.client.host if request.client else None,
+        source,
     )
     response.set_cookie(
         SESSION_COOKIE,

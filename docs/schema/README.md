@@ -96,6 +96,7 @@ erDiagram
   roles ||--o{ users : "角色"
   users ||--o{ user_sessions : "使用者"
   users |o--o{ audit_logs : "操作人"
+  user_sessions |o--o{ audit_logs : "使用的登入"
   shipping_orders |o--o{ audit_logs : "相關發貨單"
   users |o--o{ system_settings : "最後修改人"
   users |o--o{ shipping_orders : "作廢人"
@@ -177,11 +178,22 @@ erDiagram
 
 #### `audit_logs` 操作紀錄
 
-全部保留，只能新增，不能修改或刪除。發貨單的「修改紀錄」由此表查詢；`order_id` 在第三階段建立發貨單後才加入。
+全部保留，只能新增；修改、刪除和清空會被資料庫擋下。資料庫的擁有者仍能解除這項限制，正式環境的系統須改用權限較小的資料庫帳號。
+
+會記錄：登入、登出、登入失敗、帳號鎖定、修改自己的密碼（含目前密碼輸入錯誤）、後台的修改、主機指令。
+
+不會記錄：帳號不存在的登入失敗（可能是誤把密碼填在帳號欄）、鎖定期間的嘗試、閒置逾時。因此沒有「登出」紀錄，不代表仍在線上。
+
+裝置和 IP 位址是該次操作的來源，和登入時的來源可能不同。
+
+發貨單的「修改紀錄」由此表查詢；`order_id` 在第三階段建立發貨單後才加入。
 
 | 欄位 | 型別 | 必填 | 說明 |
 |---|---|---|---|
-| `user_id` | bigint | 否 | 操作人，系統自動執行時空白（連結 `users`） |
+| `user_id` | bigint | 否 | 操作人，登入失敗或系統自動執行時空白（連結 `users`） |
+| `session_id` | bigint | 否 | 操作時使用的登入（連結 `user_sessions`） |
+| `device_label` | text | 否 | 裝置與瀏覽器名稱 |
+| `ip_address` | text | 否 | IP 位址 |
 | `order_id` | bigint | 否 | 相關發貨單（連結 `shipping_orders`） |
 | `entity_type` | text | 是 | 異動的資料類別 |
 | `entity_id` | bigint | 否 | 異動的資料編號 |
@@ -450,4 +462,4 @@ erDiagram
 
 - 權限表：各角色能查看和修改哪些資料。
 - 附件儲存空間的位置與保留期限。
-- 操作紀錄和通知紀錄的保留期限。
+- 通知紀錄的保留期限。

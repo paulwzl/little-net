@@ -32,6 +32,7 @@
 - 已被發貨單使用（含已作廢）的客戶、料號、物流業者，系統管理員也不能刪除，回傳 409。
 - 後台的 API（`/users`、`/user-sessions`、`/roles`、`/audit-logs`）只限系統管理員。
 - 系統管理員不能停用自己、不能重設自己的密碼（改用 `/auth/change-password`），也不能從裝置清單登出目前的裝置（改用 `/auth/logout`），回傳 409。因為不能停用自己，至少會保留一位系統管理員。
+- 操作紀錄只能查詢，沒有修改或刪除的 API。可以用 `search`（操作人、內容或 IP 位址）、`entity_type`（`users` 帳號管理、`user_sessions` 登入與登出）、`date_from` 和 `date_to`（依系統時區，包含當天）篩選，由新到舊排列。
 - 各角色能使用哪些 API，待權限表定案後補上。
 
 ### 回傳內容
@@ -103,7 +104,7 @@
 | POST | `/users/{id}/unlock` | 解除登入鎖定 | `users` |
 | GET | `/roles` | 角色清單與權限 | `roles`、`role_permissions` |
 | PUT | `/roles/{id}/permissions` | 設定角色權限 | `role_permissions` |
-| GET | `/audit-logs` | 操作紀錄 | `audit_logs` |
+| GET | `/audit-logs` | 操作紀錄 | `audit_logs`、`users` |
 
 #### 主檔
 
